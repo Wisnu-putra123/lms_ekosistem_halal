@@ -484,7 +484,7 @@
                     <div>
                         <h3 class="text-base font-bold text-[#123F35]">Konfirmasi Logout</h3>
                         <p class="mt-1 text-xs text-slate-600 leading-relaxed">
-                            Apakah Anda yakin ingin keluar dari sesi akun <strong class="text-slate-800">{{ Auth::user()->name }}</strong>? Pastikan seluruh perubahan Anda telah tersimpan.
+                            Apakah Anda yakin ingin keluar dari sesi akun <strong class="text-slate-800">{{ Auth::user()->name }}</strong>? 
                         </p>
                     </div>
                 </div>
