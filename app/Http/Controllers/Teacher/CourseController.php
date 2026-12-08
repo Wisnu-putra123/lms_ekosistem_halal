@@ -24,12 +24,12 @@ class CourseController extends Controller
             $category = null;
         }
 
-        // 1. SECTION 1: Course yang diajar oleh Teacher saat ini (Pembuat atau Instruktur Tambahan)
+        // 1. SECTION 1: Semua course (draft/published/archived) yang diampu oleh Teacher saat ini
         $myCourses = Course::with(['thumbnail', 'certificateBackground', 'creator', 'instructors'])
             ->where(function ($query) use ($userId) {
                 $query->where('created_by', $userId)
                     ->orWhereHas('instructors', function ($q) use ($userId) {
-                        $q->where('user_id', $userId);
+                        $q->where('users.id', $userId);
                     });
             })
             ->when($category, function ($query) use ($category) {
@@ -44,13 +44,13 @@ class CourseController extends Controller
             ->latest()
             ->get();
 
-        // Ambil list ID course yang sudah diajar agar tidak muncul lagi di Section 2
-        $myCourseIds = $myCourses->pluck('id')->toArray();
-
-        // 2. SECTION 2: Course lainnya (Published) yang TIDAK diajar oleh Teacher ini
+        // 2. SECTION 2: Hanya course berstatus 'published' yang TIDAK diampu oleh Teacher ini
         $availableCourses = Course::with(['thumbnail', 'creator', 'instructors'])
-            ->whereNotIn('id', $myCourseIds)
             ->where('status', 'published')
+            ->where('created_by', '!=', $userId)
+            ->whereDoesntHave('instructors', function ($q) use ($userId) {
+                $q->where('users.id', $userId);
+            })
             ->when($category, function ($query) use ($category) {
                 $query->where('category', $category);
             })
@@ -181,7 +181,14 @@ class CourseController extends Controller
 
     public function show(Course $course)
     {
-        // $this->authorizeAccess($course);
+        $userId = Auth::id();
+        $isAssigned = $course->created_by === $userId
+            || $course->instructors()->where('users.id', $userId)->exists();
+
+        // Cegah akses ke course non-published yang tidak diampu oleh Teacher ini
+        if ($course->status !== 'published' && !$isAssigned) {
+            abort(403, 'Kursus ini belum dipublikasikan dan tidak Anda ampu.');
+        }
 
         $course->load(['meetings', 'thumbnail', 'certificateBackground', 'instructors']);
         return view('teacher.courses.show', compact('course'));
@@ -197,7 +204,7 @@ class CourseController extends Controller
             ->get();
 
         $assignedInstructorIds = $course->instructors()
-            ->where('user_id', '!=', $course->created_by)
+            ->where('users.id', '!=', $course->created_by)
             ->pluck('users.id')
             ->toArray();
 
@@ -354,7 +361,7 @@ class CourseController extends Controller
     // {
     //     $userId = Auth::id();
     //     $isCreator = $course->created_by === $userId;
-    //     $isInstructor = $course->instructors()->where('user_id', $userId)->exists();
+    //     $isInstructor = $course->instructors()->where('users.id', $userId)->exists();
 
     //     if (!$isCreator && !$isInstructor) {
     //         abort(403, 'Anda tidak memiliki akses ke kursus ini.');
