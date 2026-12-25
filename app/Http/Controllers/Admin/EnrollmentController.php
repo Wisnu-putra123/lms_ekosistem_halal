@@ -234,11 +234,18 @@ class EnrollmentController extends Controller
             $completedAt = null;
         }
 
-        $enrollment->update([
+        $updateData = [
             'status' => $validated['status'],
             'completed_at' => $completedAt,
             'access_expires_at' => $expiresAt,
-        ]);
+        ];
+
+        // Simpan transcript_snapshot saat status diubah menjadi completed
+        if ($validated['status'] === 'completed' && class_exists(CourseProgressHelper::class) && method_exists(CourseProgressHelper::class, 'buildTranscriptSnapshot')) {
+            $updateData['transcript_snapshot'] = CourseProgressHelper::buildTranscriptSnapshot($enrollment);
+        }
+
+        $enrollment->update($updateData);
 
         // Sinkronkan progres jika ditandai completed
         if ($validated['status'] === 'completed' && $enrollment->progress) {
@@ -250,6 +257,7 @@ class EnrollmentController extends Controller
 
         return back()->with('success', 'Status kepesertaan dan waktu akses berhasil diperbarui.');
     }
+
 
     /**
      * Mengatur atau memperpanjang waktu akses (access_expires_at) secara massal per pelatihan.
@@ -403,8 +411,8 @@ class EnrollmentController extends Controller
     }
 
     /**
-     * Menghapus data enrollment apapun statusnya beserta seluruh data dan file fisik terkait
-     * secara berurutan (dari tabel anak ke induk) agar aman dari constraint database.
+     * Menghapus data enrollment beserta data dan file fisik submission/kuis terkait,
+     * namun tetap mempertahankan sertifikat yang sudah terbit (published).
      */
     public function destroy(Enrollment $enrollment)
     {
@@ -450,9 +458,16 @@ class EnrollmentController extends Controller
             \App\Models\MaterialView::where('enrollment_id', $enrollment->id)->delete();
             CourseProgress::where('enrollment_id', $enrollment->id)->delete();
 
-            // 5. Hapus record sertifikat (draft maupun published) lalu record media PDF-nya
+            // 5. Tangani sertifikat:
+            //    - Jika sudah published: JANGAN dihapus, lepaskan relasi enrollment_id (nullOnDelete)
+            //    - Jika masih draft: hapus record beserta media PDF-nya
             $certificates = \App\Models\Certificate::where('enrollment_id', $enrollment->id)->get();
             foreach ($certificates as $certificate) {
+                if ($certificate->status === 'published') {
+                    $certificate->update(['enrollment_id' => null]);
+                    continue;
+                }
+
                 $certMedia = $certificate->certificate_media_id
                     ? \App\Models\Media::find($certificate->certificate_media_id)
                     : null;
@@ -487,8 +502,9 @@ class EnrollmentController extends Controller
 
         return redirect()
             ->route('admin.enrollments.index')
-            ->with('success', 'Data enrollment beserta seluruh riwayat aktivitas dan berkas terkait berhasil dihapus.');
+            ->with('success', 'Data enrollment berhasil dihapus. Sertifikat yang sudah terbit (published) tetap dipertahankan.');
     }
+
 
     /**
      * Menghapus record pada tabel media jika sudah tidak dirujuk oleh tabel manapun.

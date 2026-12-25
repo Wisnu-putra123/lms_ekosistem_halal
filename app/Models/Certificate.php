@@ -14,6 +14,18 @@ class Certificate extends Model
         'certificate_number',
         'verification_code',
         'issued_at',
+        // Arsip identitas peserta
+        'participant_name',
+        'participant_nik',
+        'participant_institution',
+        // Arsip informasi pelatihan
+        'course_title',
+        'course_code',
+        'course_category',
+        // Snapshot nilai & kompetensi
+        'final_score',
+        'competency_snapshot',
+        // Status & media
         'status',
         'certificate_media_id',
         'signed_media_id',
@@ -22,6 +34,8 @@ class Certificate extends Model
 
     protected $casts = [
         'issued_at' => 'datetime',
+        'final_score' => 'decimal:2',
+        'competency_snapshot' => 'array',
     ];
 
     public function enrollment()

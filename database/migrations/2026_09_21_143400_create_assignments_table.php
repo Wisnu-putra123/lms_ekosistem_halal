@@ -15,8 +15,8 @@ return new class extends Migration
             $table->foreignId('created_by')->constrained('users')->restrictOnDelete();
             $table->string('title');
             $table->longText('description')->nullable();
-            $table->enum('type', ['quiz','submission']);
-            $table->enum('submission_method', ['text','file','both'])->default('file')->nullable();
+            $table->enum('type', ['quiz', 'submission']);
+            $table->enum('submission_method', ['text', 'file', 'both'])->default('file')->nullable();
             $table->unsignedInteger('max_attempts')->nullable();
             $table->dateTime('available_from')->nullable();
             $table->dateTime('available_until')->nullable();
@@ -24,6 +24,7 @@ return new class extends Migration
             $table->decimal('passing_score', 5, 2)->default(70);
             $table->enum('status', ['draft', 'published', 'closed'])->default('draft');
             $table->timestamps();
+            $table->softDeletes(); // Ditambahkan: Soft delete tugas dan kuis
         });
     }
 

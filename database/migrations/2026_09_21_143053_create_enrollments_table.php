@@ -19,7 +19,9 @@ return new class extends Migration
             $table->enum('status', ['active', 'completed', 'dropped'])->default('active');
             $table->timestamp('completed_at')->nullable();
             $table->timestamp('access_expires_at')->nullable(); // Ditambahkan: Batas waktu akses siswa setelah lulus
+            $table->json('transcript_snapshot')->nullable(); // Ditambahkan: Snapshot rincian pertemuan, tugas/kuis & nilai saat lulus
             $table->timestamps();
+            $table->softDeletes(); // Ditambahkan: Soft delete untuk keamanan data historis
         });
     }
 

@@ -21,9 +21,12 @@ class CertificateVerificationController extends Controller
         if (!empty($searchCode)) {
             $searched = true;
 
-            // Cari sertifikat berdasarkan verification_code atau certificate_number
+            // Cari sertifikat berdasarkan verification_code atau certificate_number.
+            // Data utama di view verify.blade.php akan memprioritaskan kolom arsip/snapshot
+            // agar tetap tampil utuh meski enrollment_id bernilai null atau di-soft delete.
             $certificate = Certificate::with([
-                'enrollment.course',
+                'enrollment' => fn ($q) => $q->withTrashed(),
+                'enrollment.course' => fn ($q) => $q->withTrashed(),
                 'enrollment.user',
             ])
             ->where('verification_code', $searchCode)

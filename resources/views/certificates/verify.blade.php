@@ -45,6 +45,14 @@
     <!-- HASIL VERIFIKASI -->
     @if($searched)
         @if($certificate)
+            @php
+                $participantName        = $certificate->participant_name ?? $certificate->enrollment?->user?->name ?? '-';
+                $participantInstitution = $certificate->participant_institution ?? $certificate->enrollment?->user?->institution;
+                $courseTitle            = $certificate->course_title ?? $certificate->enrollment?->course?->title ?? 'Pelatihan';
+                $courseCode             = $certificate->course_code ?? $certificate->enrollment?->course?->code ?? '-';
+                $competencyModules      = is_array($certificate->competency_snapshot) ? $certificate->competency_snapshot : [];
+            @endphp
+
             <!-- CASE 1: SERTIFIKAT VALID -->
             <div class="bg-white rounded-2xl border border-emerald-200 shadow-sm overflow-hidden">
                 <div class="p-4 bg-emerald-50 border-b border-emerald-100 flex items-center space-x-3">
@@ -57,7 +65,7 @@
                     </div>
                 </div>
 
-                <div class="p-6 space-y-4 text-xs sm:text-sm">
+                <div class="p-6 space-y-5 text-xs sm:text-sm">
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                             <span class="text-slate-400 text-xs block">Nomor Sertifikat:</span>
@@ -69,26 +77,83 @@
                         </div>
                         <div>
                             <span class="text-slate-400 text-xs block">Nama Penerima:</span>
-                            <span class="font-bold text-slate-900 text-base">{{ $certificate->enrollment->user->name }}</span>
+                            <span class="font-bold text-slate-900 text-base">{{ $participantName }}</span>
+                            @if($participantInstitution)
+                                <span class="text-xs text-slate-500 block">{{ $participantInstitution }}</span>
+                            @endif
                         </div>
                         <div>
                             <span class="text-slate-400 text-xs block">Tanggal Diterbitkan:</span>
-                            <span class="font-semibold text-slate-700">{{ \Carbon\Carbon::parse($certificate->issued_at)->format('d F Y (H:i T)') }}</span>
+                            <span class="font-semibold text-slate-700">
+                                {{ $certificate->issued_at ? \Carbon\Carbon::parse($certificate->issued_at)->format('d F Y (H:i T)') : '-' }}
+                            </span>
                         </div>
                     </div>
 
                     <div class="pt-4 border-t border-slate-100">
                         <span class="text-slate-400 text-xs block mb-1">Nama Kursus / Pelatihan:</span>
                         <div class="p-3 bg-slate-50 rounded-xl border border-slate-200">
-                            <p class="font-bold text-slate-800 text-sm sm:text-base">{{ $certificate->enrollment->course->title }}</p>
-                            <p class="text-xs text-slate-500 font-mono mt-0.5">Kode Course: {{ $certificate->enrollment->course->code }}</p>
+                            <p class="font-bold text-slate-800 text-sm sm:text-base">{{ $courseTitle }}</p>
+                            <p class="text-xs text-slate-500 font-mono mt-0.5">Kode Course: {{ $courseCode }}</p>
                         </div>
                     </div>
+
+                    <!-- Rincian Unit Kompetensi dari Snapshot -->
+                    @if(count($competencyModules) > 0)
+                        <div class="pt-4 border-t border-slate-100 space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <span class="text-slate-700 font-bold text-xs uppercase tracking-wider">Rincian Unit Kompetensi</span>
+                                @if($certificate->final_score !== null)
+                                    <span class="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+                                        Nilai Akhir: {{ number_format((float) $certificate->final_score, 2) }}
+                                    </span>
+                                @endif
+                            </div>
+
+                            <div class="overflow-x-auto rounded-xl border border-slate-200">
+                                <table class="w-full text-left text-xs">
+                                    <thead class="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
+                                        <tr>
+                                            <th class="px-3.5 py-2.5">Unit / Pertemuan</th>
+                                            <th class="px-3.5 py-2.5 text-center">Nilai Rata-rata</th>
+                                            <th class="px-3.5 py-2.5 text-center">Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-100">
+                                        @foreach($competencyModules as $mod)
+                                            <tr>
+                                                <td class="px-3.5 py-2.5 font-medium text-slate-800">
+                                                    @if(!empty($mod['meeting_number']))
+                                                        <span class="text-slate-400 mr-1">Pertemuan {{ $mod['meeting_number'] }}:</span>
+                                                    @endif
+                                                    {{ $mod['unit_title'] ?? '-' }}
+                                                </td>
+                                                <td class="px-3.5 py-2.5 text-center font-mono font-bold text-slate-800">
+                                                    {{ number_format((float) ($mod['average_score'] ?? 0), 2) }}
+                                                </td>
+                                                <td class="px-3.5 py-2.5 text-center">
+                                                    @if(($mod['status'] ?? '') === 'Kompeten')
+                                                        <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                                            Kompeten
+                                                        </span>
+                                                    @else
+                                                        <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                                                            {{ $mod['status'] ?? '-' }}
+                                                        </span>
+                                                    @endif
+                                                </td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    @endif
                 </div>
             </div>
 
         @else
-            <!-- CASE 2: SERTIFIKAT TIDAK DITEMUK -->
+            <!-- CASE 2: SERTIFIKAT TIDAK DITEMUKAN -->
             <div class="bg-white rounded-2xl border border-red-200 shadow-sm p-6 text-center space-y-3">
                 <div class="w-12 h-12 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto text-lg font-bold">
                     ✕

@@ -25,7 +25,7 @@
             <!-- Stat Badge -->
             <div class="flex items-center space-x-3 bg-white/10 backdrop-blur-md border border-white/15 px-5 py-3.5 rounded-2xl flex-shrink-0">
                 <div class="w-11 h-11 rounded-xl bg-[#E7C982] text-[#28745B] font-bold flex items-center justify-center text-xl shadow-xs">
-                    <svg xmlns="http://w3.org" viewBox="0 0 24 24" fill="currentColor" class="w-6 h-6">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-6 h-6">
                         <path fill-rule="evenodd" d="M5.166 2.621v.858c-1.035.148-2.059.33-3.071.543a.75.75 0 0 0-.584.859 6.753 6.753 0 0 0 6.138 5.6 6.73 6.73 0 0 0 2.743 1.346A6.707 6.707 0 0 1 9.279 15H8.54c-1.036 0-1.875.84-1.875 1.875V19.5h-.75a2.25 2.25 0 0 0-2.25 2.25c0 .414.336.75.75.75h15a.75.75 0 0 0 .75-.75 2.25 2.25 0 0 0-2.25-2.25h-.75v-2.625c0-1.036-.84-1.875-1.875-1.875h-.739a6.706 6.706 0 0 1-1.112-3.173 6.73 6.73 0 0 0 2.743-1.347 6.753 6.753 0 0 0 6.139-5.6.75.75 0 0 0-.585-.858 47.077 47.077 0 0 0-3.07-.543V2.62a.75.75 0 0 0-.658-.744 49.22 49.22 0 0 0-6.093-.377c-2.063 0-4.096.128-6.093.377a.75.75 0 0 0-.657.744Zm0 2.629c0 1.196.312 2.32.857 3.294A5.266 5.266 0 0 1 3.16 5.337a45.6 45.6 0 0 1 2.006-.343v.256Zm13.5 0v-.256c.674.1 1.343.214 2.006.343a5.265 5.265 0 0 1-2.863 3.207 6.72 6.72 0 0 0 .857-3.294Z" clip-rule="evenodd" />
                     </svg>
                 </div>
@@ -37,7 +37,7 @@
         </div>
     </div>
 
-    <!-- Flash Message Error (misal saat mencoba akses pratinjau sertifikat draft) -->
+    <!-- Flash Message Error -->
     @if(session('error'))
         <div class="p-4 bg-rose-50 border border-rose-200 text-rose-700 rounded-2xl text-xs font-semibold flex items-center space-x-2">
             <svg class="w-4 h-4 text-rose-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -53,7 +53,9 @@
             @foreach($certificates as $certificate)
                 @php
                     $isPublished = $certificate->isPublished();
-                    $course      = $certificate->enrollment->course ?? null;
+                    $course      = $certificate->enrollment?->course;
+                    $courseTitle = $certificate->course_title ?? $course?->title ?? 'Pelatihan Halal';
+                    $courseCode  = $certificate->course_code ?? $course?->code ?? 'PELATIHAN';
                 @endphp
 
                 <div class="bg-white rounded-2xl border border-[#28745B]/30 shadow-2xs hover:shadow-md transition overflow-hidden flex flex-col justify-between">
@@ -61,13 +63,13 @@
                     <div>
                         <!-- Thumbnail Header / Course Preview -->
                         <div class="relative h-44 bg-[#F7F5EE] border-b border-[#28745B]/10 overflow-hidden">
-                            @if($course && $course->thumbnail)
+                            @if($course?->thumbnail)
                                 <img src="{{ asset('storage/' . $course->thumbnail->file_path) }}" 
-                                     alt="{{ $course->title }}" 
+                                     alt="{{ $courseTitle }}" 
                                      class="w-full h-full object-cover">
                             @else   
                                 <div class="w-full h-full bg-gradient-to-br from-[#123F35] to-[#28745B] flex items-center justify-center text-[#E7C982] font-bold text-2xl tracking-wider">
-                                    {{ substr($course->code ?? 'CERT', 0, 4) }}
+                                    {{ substr($courseCode, 0, 4) }}
                                 </div>
                             @endif
 
@@ -76,7 +78,7 @@
                             <!-- Course Code -->
                             <div class="absolute top-3 left-3">
                                 <span class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold tracking-wider bg-white/95 backdrop-blur-xs text-[#123F35] uppercase shadow-xs">
-                                    {{ $course->code ?? 'PELATIHAN' }}
+                                    {{ $courseCode }}
                                 </span>
                             </div>
 
@@ -97,7 +99,7 @@
                         <!-- Info Sertifikat & Course -->
                         <div class="p-5 space-y-3">
                             <h3 class="font-bold text-[#123F35] text-base line-clamp-2">
-                                {{ $course->title ?? 'Pelatihan Halal' }}
+                                {{ $courseTitle }}
                             </h3>
 
                             <div class="space-y-2 pt-2 text-xs border-t border-slate-100">
@@ -119,7 +121,6 @@
                                 </div>
                             </div>
 
-                            <!-- Keterangan jika sertifikat masih berstatus Draft -->
                             @if(!$isPublished)
                                 <div class="p-3 bg-[#F7F5EE] border border-[#E7C982]/50 rounded-xl text-[11px] text-slate-600 space-y-1">
                                     <div class="font-bold text-[#123F35]">Menunggu Penerbitan / TTD BPJPH</div>
@@ -135,7 +136,6 @@
                     <div class="p-5 pt-0">
                         @if($isPublished)
                             <div class="grid grid-cols-2 gap-2">
-                                <!-- Tombol Pratinjau -->
                                 <a href="{{ route('student.certificates.show', $certificate->id) }}" 
                                    class="inline-flex items-center justify-center space-x-1.5 bg-[#F7F5EE] hover:bg-[#28745B]/10 text-[#123F35] font-bold text-xs py-2.5 px-3 rounded-xl transition border border-[#28745B]/20">
                                     <svg class="w-4 h-4 text-[#28745B]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -145,7 +145,6 @@
                                     <span>Pratinjau</span>
                                 </a>
 
-                                <!-- Tombol Unduh PDF Resmi -->
                                 <a href="{{ route('student.certificates.download', $certificate->id) }}" 
                                    class="inline-flex items-center justify-center space-x-1.5 bg-[#28745B] hover:bg-[#123F35] text-white font-bold text-xs py-2.5 px-3 rounded-xl transition shadow-2xs">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

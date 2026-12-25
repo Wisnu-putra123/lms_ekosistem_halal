@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Certificate;
 use App\Models\Course;
 use App\Models\Media;
 use App\Models\User;
@@ -292,8 +293,26 @@ class CourseController extends Controller
      */
     public function destroy(Course $course)
     {
+        $hasCompletedEnrollment = $course->enrollments()->where('status', 'completed')->exists();
+        $hasPublishedCertificate = Certificate::where('status', 'published')
+            ->where(function ($q) use ($course) {
+                $q->whereHas('enrollment', fn ($eq) => $eq->where('course_id', $course->id))
+                  ->orWhere('course_code', $course->code);
+            })
+            ->exists();
+
+        if ($hasCompletedEnrollment || $hasPublishedCertificate) {
+            return back()->with(
+                'error',
+                'Pelatihan tidak dapat dihapus karena sudah meluluskan peserta (completed) atau memiliki sertifikat yang telah terbit (published). Ubah status menjadi Archived untuk menutup kelas.'
+            );
+        }
+
         if ($course->enrollments()->exists()) {
-            return back()->with('error', 'Pelatihan tidak dapat dihapus karena sudah memiliki riwayat peserta (enrollment). Ubah status menjadi Archived jika ingin menutup kelas.');
+            return back()->with(
+                'error',
+                'Pelatihan tidak dapat dihapus karena sudah memiliki riwayat peserta (enrollment). Ubah status menjadi Archived jika ingin menutup kelas.'
+            );
         }
 
         DB::transaction(function () use ($course) {

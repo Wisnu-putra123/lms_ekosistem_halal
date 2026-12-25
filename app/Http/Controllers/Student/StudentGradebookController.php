@@ -32,78 +32,116 @@ class StudentGradebookController extends Controller
 
         // 2. Tentukan Enrollment yang dipilih (Default: Enrollment Aktif / Terbaru)
         $selectedEnrollmentId = $request->input('enrollment_id');
-        
+        $currentEnrollment = null;
+
         if ($selectedEnrollmentId) {
             $currentEnrollment = $allEnrollments->firstWhere('id', $selectedEnrollmentId);
         }
 
-        if (!$selectedEnrollmentId || !isset($currentEnrollment)) {
+        if (!$currentEnrollment) {
             $currentEnrollment = $allEnrollments->firstWhere('status', 'active') ?? $allEnrollments->first();
         }
 
-        // 3. Ambil semua item Tugas & Kuis resmi yang dipublikasikan pada course ini
-        $assignments = Assignment::where('course_id', $course->id)
-            ->whereIn('status', ['published', 'closed'])
-            ->orderBy('meeting_id', 'asc')
-            ->orderBy('id', 'asc')
-            ->get();
+        $isSnapshot = false;
+        $snapshot   = is_array($currentEnrollment->transcript_snapshot)
+            ? $currentEnrollment->transcript_snapshot
+            : null;
 
-        // 4. Query Nilai Tugas berdasarkan enrollment_id yang dipilih
-        $userSubmissions = AssignmentSubmission::whereIn('assignment_id', $assignments->where('type', 'submission')->pluck('id'))
-            ->where('enrollment_id', $currentEnrollment->id)
-            ->get();
+        // 3. Cek sumber data: jika completed/expired dan transcript_snapshot tersedia -> baca dari snapshot
+        if (
+            in_array($currentEnrollment->status, ['completed', 'expired'], true)
+            && !empty($snapshot)
+            && !empty($snapshot['items'])
+        ) {
+            $isSnapshot   = true;
+            $gradebookRows = collect($snapshot['items'])->map(function ($item) {
+                return [
+                    'assignment_id'  => $item['assignment_id'] ?? null,
+                    'title'          => $item['title'] ?? '-',
+                    'meeting_number' => $item['meeting_number'] ?? '-',
+                    'meeting_title'  => $item['meeting_title'] ?? 'Umum',
+                    'type'           => $item['type'] ?? 'submission',
+                    'passing_score'  => (float) ($item['passing_score'] ?? 0),
+                    'max_score'      => (float) ($item['max_score'] ?? 100),
+                    'score'          => isset($item['best_score']) ? (float) $item['best_score'] : null,
+                    'attempt_count'  => (int) ($item['attempt_count'] ?? 0),
+                    'is_passed'      => (bool) ($item['is_passed'] ?? false),
+                ];
+            })->values();
 
-        // 5. Query Nilai Kuis berdasarkan enrollment_id yang dipilih
-        $userQuizAttempts = QuizAttempt::join('quizzes', 'quizzes.id', '=', 'quiz_attempts.quiz_id')
-            ->whereIn('quizzes.assignment_id', $assignments->where('type', 'quiz')->pluck('id'))
-            ->where('quiz_attempts.enrollment_id', $currentEnrollment->id)
-            ->whereIn('quiz_attempts.status', ['submitted', 'expired'])
-            ->select('quiz_attempts.*', 'quizzes.assignment_id')
-            ->get();
+            $totalPassed  = (int) ($snapshot['passed_items'] ?? $gradebookRows->where('is_passed', true)->count());
+            $averageScore = (float) ($snapshot['average_score'] ?? 0);
+        } else {
+            // 4. Jika masih active (atau snapshot belum tersedia), baca data live dari database
+            $assignments = Assignment::with('meeting')
+                ->where('course_id', $course->id)
+                ->whereIn('status', ['published', 'closed'])
+                ->whereNull('deleted_at')
+                ->orderBy('meeting_id', 'asc')
+                ->orderBy('id', 'asc')
+                ->get();
 
-        // 6. Olah Matriks Nilai untuk Student
-        $scoresData = [];
-        $totalPassed = 0;
-        $totalEvaluated = 0;
-        $sumScores = 0;
+            $userSubmissions = AssignmentSubmission::whereIn('assignment_id', $assignments->where('type', 'submission')->pluck('id'))
+                ->where('enrollment_id', $currentEnrollment->id)
+                ->get();
 
-        foreach ($assignments as $assignment) {
-            if ($assignment->type === 'submission') {
-                $itemSubmissions = $userSubmissions->where('assignment_id', $assignment->id);
-                $bestScore = $itemSubmissions->where('status', 'graded')->max('score');
-                $attemptCount = $itemSubmissions->count();
-            } else {
-                $itemAttempts = $userQuizAttempts->where('assignment_id', $assignment->id);
-                $bestScore = $itemAttempts->max('score');
-                $attemptCount = $itemAttempts->count();
+            $userQuizAttempts = QuizAttempt::join('quizzes', 'quizzes.id', '=', 'quiz_attempts.quiz_id')
+                ->whereIn('quizzes.assignment_id', $assignments->where('type', 'quiz')->pluck('id'))
+                ->where('quiz_attempts.enrollment_id', $currentEnrollment->id)
+                ->whereIn('quiz_attempts.status', ['submitted', 'expired'])
+                ->select('quiz_attempts.*', 'quizzes.assignment_id')
+                ->get();
+
+            $gradebookRows = collect();
+            $totalPassed   = 0;
+            $totalEvaluated = 0;
+            $sumScores     = 0;
+
+            foreach ($assignments as $assignment) {
+                if ($assignment->type === 'submission') {
+                    $itemSubmissions = $userSubmissions->where('assignment_id', $assignment->id);
+                    $bestScore       = $itemSubmissions->where('status', 'graded')->max('score');
+                    $attemptCount    = $itemSubmissions->count();
+                } else {
+                    $itemAttempts = $userQuizAttempts->where('assignment_id', $assignment->id);
+                    $bestScore    = $itemAttempts->max('score');
+                    $attemptCount = $itemAttempts->count();
+                }
+
+                $isPassed = !is_null($bestScore) && $bestScore >= $assignment->passing_score;
+
+                if ($isPassed) {
+                    $totalPassed++;
+                }
+
+                if (!is_null($bestScore)) {
+                    $sumScores += $bestScore;
+                    $totalEvaluated++;
+                }
+
+                $gradebookRows->push([
+                    'assignment_id'  => $assignment->id,
+                    'title'          => $assignment->title,
+                    'meeting_number' => $assignment->meeting?->meeting_number ?? '-',
+                    'meeting_title'  => $assignment->meeting?->title ?? 'Umum',
+                    'type'           => $assignment->type,
+                    'passing_score'  => (float) $assignment->passing_score,
+                    'max_score'      => (float) $assignment->max_score,
+                    'score'          => !is_null($bestScore) ? (float) $bestScore : null,
+                    'attempt_count'  => $attemptCount,
+                    'is_passed'      => $isPassed,
+                ]);
             }
 
-            $isPassed = !is_null($bestScore) && $bestScore >= $assignment->passing_score;
-
-            if ($isPassed) {
-                $totalPassed++;
-            }
-
-            if (!is_null($bestScore)) {
-                $sumScores += $bestScore;
-                $totalEvaluated++;
-            }
-
-            $scoresData[$assignment->id] = [
-                'score' => $bestScore,
-                'is_passed' => $isPassed,
-                'attempt_count' => $attemptCount,
-            ];
+            $averageScore = $totalEvaluated > 0 ? round($sumScores / $totalEvaluated, 2) : 0;
         }
-
-        $averageScore = $totalEvaluated > 0 ? round($sumScores / $totalEvaluated, 2) : 0;
 
         return view('student.gradebook.show', compact(
             'course',
-            'assignments',
             'allEnrollments',
             'currentEnrollment',
-            'scoresData',
+            'gradebookRows',
+            'isSnapshot',
             'totalPassed',
             'averageScore'
         ));
@@ -116,7 +154,6 @@ class StudentGradebookController extends Controller
     {
         $userId = Auth::id();
 
-        // 1. Tentukan Enrollment ID yang digunakan
         $enrollmentId = $request->input('enrollment_id');
         $enrollment = Enrollment::where('course_id', $course->id)
             ->where('user_id', $userId)
@@ -127,7 +164,6 @@ class StudentGradebookController extends Controller
 
         $attempts = collect();
 
-        // 2. Query Attempt berdasarkan Enrollment ID
         if ($assignment->type === 'submission') {
             $attempts = AssignmentSubmission::where('assignment_id', $assignment->id)
                 ->where('enrollment_id', $enrollment->id)

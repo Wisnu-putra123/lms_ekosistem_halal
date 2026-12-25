@@ -23,6 +23,7 @@ return new class extends Migration
             $table->enum('status', ['draft', 'published', 'archived'])->default('draft');
             $table->foreignId('created_by')->constrained('users')->restrictOnDelete();
             $table->timestamps();
+            $table->softDeletes(); // Ditambahkan: Soft delete untuk melindungi relasi historis
         });
     }
 

@@ -1,16 +1,18 @@
 @extends('layouts.app')
 
-@section('title', 'Sertifikat - ' . ($certificate->enrollment->course->title ?? 'Kelulusan'))
-@section('header_title', 'Pratinjau Sertifikat Resmi')
-
-@section('content')
 @php
-    $activeMedia = $certificate->active_media;
-    $pdfUrl      = $activeMedia
+    $courseTitle     = $certificate->course_title ?? $certificate->enrollment?->course?->title ?? 'Pelatihan Ekosistem Halal';
+    $participantName = $certificate->participant_name ?? $certificate->enrollment?->user?->name ?? '-';
+    $activeMedia     = $certificate->active_media;
+    $pdfUrl          = $activeMedia
         ? asset('storage/' . $activeMedia->file_path) . '?v=' . ($activeMedia->updated_at ? $activeMedia->updated_at->timestamp : time())
         : null;
 @endphp
 
+@section('title', 'Sertifikat - ' . $courseTitle)
+@section('header_title', 'Pratinjau Sertifikat Resmi')
+
+@section('content')
 <div class="max-w-5xl mx-auto py-4 space-y-5 sm:space-y-6">
 
     <!-- Top Navigation: Tombol Kembali (Gaya Standar di Atas) -->
@@ -34,7 +36,7 @@
                 </span>
             </div>
             <h1 class="text-base sm:text-lg font-bold text-white">
-                {{ $certificate->enrollment->course->title ?? 'Pelatihan Ekosistem Halal' }}
+                {{ $courseTitle }}
             </h1>
             <p class="text-xs text-emerald-100/80">
                 No. Sertifikat: <span class="font-mono font-bold text-[#E7C982]">{{ $certificate->certificate_number }}</span>
@@ -57,7 +59,7 @@
     <div class="bg-white rounded-2xl border border-[#28745B]/15 p-4 sm:p-5 shadow-2xs grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
         <div class="p-3 bg-[#F7F5EE]/70 rounded-xl border border-[#28745B]/10">
             <span class="text-slate-500 block text-[11px]">Nama Peserta</span>
-            <span class="font-bold text-[#123F35] text-sm">{{ $certificate->enrollment->user->name ?? '-' }}</span>
+            <span class="font-bold text-[#123F35] text-sm">{{ $participantName }}</span>
         </div>
         <div class="p-3 bg-[#F7F5EE]/70 rounded-xl border border-[#28745B]/10">
             <span class="text-slate-500 block text-[11px]">Kode Verifikasi Keabsahan</span>
