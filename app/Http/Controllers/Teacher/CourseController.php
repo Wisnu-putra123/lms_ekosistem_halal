@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Teacher;
 
 use App\Http\Controllers\Controller;
+use App\Models\Certificate;
 use App\Models\Course;
 use App\Models\Media;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
@@ -341,21 +343,50 @@ class CourseController extends Controller
     {
         // $this->authorizeAccess($course);
 
-        if ($course->thumbnail) {
-            Storage::disk('public')->delete($course->thumbnail->file_path);
-            $course->thumbnail->delete();
+        $hasCompletedEnrollment = $course->enrollments()->where('status', 'completed')->exists();
+        $hasPublishedCertificate = Certificate::where('status', 'published')
+            ->where(function ($q) use ($course) {
+                $q->whereHas('enrollment', fn ($eq) => $eq->where('course_id', $course->id))
+                  ->orWhere('course_code', $course->code);
+            })
+            ->exists();
+
+        if ($hasCompletedEnrollment || $hasPublishedCertificate) {
+            return back()->with(
+                'error',
+                'Pelatihan tidak dapat dihapus karena sudah memiliki peserta lulus (completed) atau sertifikat yang telah terbit (published). Ubah status kelas menjadi Archived untuk menutup pelatihan.'
+            );
         }
 
-        if ($course->certificateBackground) {
-            Storage::disk('public')->delete($course->certificateBackground->file_path);
-            $course->certificateBackground->delete();
+        if ($course->enrollments()->exists()) {
+            return back()->with(
+                'error',
+                'Pelatihan tidak dapat dihapus karena sudah memiliki peserta terdaftar (enrollment). Ubah status menjadi Archived jika ingin menutup kelas.'
+            );
         }
 
-        $course->delete();
+        DB::transaction(function () use ($course) {
+            $thumbnail = $course->thumbnail;
+            $certificateBg = $course->certificateBackground;
+
+            $course->instructors()->detach();
+            $course->delete();
+
+            if ($thumbnail) {
+                Storage::disk('public')->delete($thumbnail->file_path);
+                $thumbnail->delete();
+            }
+
+            if ($certificateBg) {
+                Storage::disk('public')->delete($certificateBg->file_path);
+                $certificateBg->delete();
+            }
+        });
 
         return redirect()->route('teacher.courses.index')
             ->with('success', 'Pelatihan berhasil dihapus.');
     }
+
 
     // private function authorizeAccess(Course $course): void
     // {

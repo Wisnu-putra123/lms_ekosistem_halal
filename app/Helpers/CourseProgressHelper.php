@@ -127,17 +127,95 @@ class CourseProgressHelper
             ]
         );
 
-        // 7. Apabila mencapai 100%, tandai completed dan buat draf sertifikat (status: 'draft')
+        // 7. Apabila mencapai 100%, bekukan snapshot transkrip, tandai completed, dan buat draf sertifikat
         if ($isCompleted) {
-            $expiryDays = 30;
+            $expiryDays         = 30;
+            $transcriptSnapshot = self::buildTranscriptSnapshot($enrollment, $courseId);
 
             $enrollment->update([
-                'status'            => 'completed',
-                'completed_at'      => $now,
-                'access_expires_at' => $now->copy()->addDays($expiryDays),
+                'status'              => 'completed',
+                'completed_at'        => $now,
+                'access_expires_at'   => $now->copy()->addDays($expiryDays),
+                'transcript_snapshot' => $transcriptSnapshot,
             ]);
 
             CertificateHelper::issueCertificate($enrollment->id);
         }
+    }
+
+    /**
+     * Membangun snapshot transkrip lengkap (per item tugas/kuis beserta label pertemuannya)
+     * untuk dibekukan ke kolom enrollments.transcript_snapshot saat status menjadi 'completed'.
+     */
+    public static function buildTranscriptSnapshot(Enrollment $enrollment, int $courseId): array
+    {
+        $assignments = Assignment::with(['meeting', 'quiz'])
+            ->where('course_id', $courseId)
+            ->whereIn('status', ['published', 'closed'])
+            ->orderBy('meeting_id')
+            ->orderBy('id')
+            ->get();
+
+        $items       = [];
+        $totalScore  = 0.0;
+        $passedCount = 0;
+
+        foreach ($assignments as $assignment) {
+            $bestScore    = null;
+            $attemptCount = 0;
+
+            if ($assignment->type === 'submission') {
+                $submissions = AssignmentSubmission::where('assignment_id', $assignment->id)
+                    ->where('enrollment_id', $enrollment->id)
+                    ->get();
+
+                $attemptCount = $submissions->count();
+                $gradedMax    = $submissions->where('status', 'graded')->max('score');
+                $bestScore    = $gradedMax !== null ? (float) $gradedMax : null;
+            } elseif ($assignment->type === 'quiz' && $assignment->quiz) {
+                $attempts = QuizAttempt::where('quiz_id', $assignment->quiz->id)
+                    ->where('enrollment_id', $enrollment->id)
+                    ->whereIn('status', ['submitted', 'expired'])
+                    ->get();
+
+                $attemptCount = $attempts->count();
+                $maxScore     = $attempts->max('score');
+                $bestScore    = $maxScore !== null ? (float) $maxScore : null;
+            }
+
+            $passingScore = (float) $assignment->passing_score;
+            $isPassed     = $bestScore !== null && $bestScore >= $passingScore;
+
+            if ($isPassed) {
+                $passedCount++;
+            }
+
+            $totalScore += $bestScore ?? 0.0;
+
+            $items[] = [
+                'assignment_id'  => $assignment->id,
+                'meeting_id'     => $assignment->meeting_id,
+                'meeting_number' => $assignment->meeting?->meeting_number,
+                'meeting_title'  => $assignment->meeting?->title ?? 'Umum',
+                'title'          => $assignment->title,
+                'type'           => $assignment->type,
+                'passing_score'  => $passingScore,
+                'max_score'      => (float) $assignment->max_score,
+                'best_score'     => $bestScore !== null ? round($bestScore, 2) : null,
+                'attempt_count'  => $attemptCount,
+                'is_passed'      => $isPassed,
+            ];
+        }
+
+        $totalItems   = count($items);
+        $averageScore = $totalItems > 0 ? round($totalScore / $totalItems, 2) : 0.0;
+
+        return [
+            'captured_at'   => now()->toDateTimeString(),
+            'total_items'   => $totalItems,
+            'passed_items'  => $passedCount,
+            'average_score' => $averageScore,
+            'items'         => $items,
+        ];
     }
 }

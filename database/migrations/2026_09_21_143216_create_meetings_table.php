@@ -20,6 +20,8 @@ return new class extends Migration
             $table->dateTime('available_from')->nullable();
             $table->dateTime('available_until')->nullable();
             $table->timestamps();
+            $table->softDeletes(); // Ditambahkan: Soft delete pertemuan
+
             $table->unique(['course_id', 'meeting_number']);
         });
     }

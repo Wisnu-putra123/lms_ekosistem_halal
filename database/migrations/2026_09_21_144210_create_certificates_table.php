@@ -13,10 +13,25 @@ return new class extends Migration
     {
         Schema::create('certificates', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('enrollment_id')->unique()->constrained('enrollments')->cascadeOnDelete();
+            // Diubah: nullable + nullOnDelete agar sertifikat tidak ikut terhapus saat enrollment/kelas dihapus permanen
+            $table->foreignId('enrollment_id')->nullable()->unique()->constrained('enrollments')->nullOnDelete();
             $table->string('certificate_number', 100)->unique();
             $table->string('verification_code', 100)->unique();
             $table->dateTime('issued_at')->nullable();
+
+            // Ditambahkan: Arsip identitas peserta saat sertifikat diterbitkan
+            $table->string('participant_name')->nullable();
+            $table->string('participant_nik', 16)->nullable();
+            $table->string('participant_institution')->nullable();
+
+            // Ditambahkan: Arsip informasi pelatihan saat sertifikat diterbitkan
+            $table->string('course_title')->nullable();
+            $table->string('course_code')->nullable();
+            $table->enum('course_category', ['penyelia_halal', 'juleha', 'auditor_halal'])->nullable();
+
+            // Ditambahkan: Snapshot nilai akhir & rincian rata-rata kompetensi per pertemuan
+            $table->decimal('final_score', 5, 2)->nullable();
+            $table->json('competency_snapshot')->nullable();
             
             // Status penerbitan bolak-balik ('draft' <-> 'published'), default 'draft' saat pertama terbuat
             $table->enum('status', ['draft', 'published'])->default('draft');

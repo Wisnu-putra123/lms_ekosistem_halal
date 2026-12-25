@@ -2,10 +2,13 @@
 
 namespace App\Helpers;
 
+use App\Models\Assignment;
+use App\Models\AssignmentSubmission;
 use App\Models\Certificate;
 use App\Models\CourseProgress;
 use App\Models\Enrollment;
 use App\Models\Media;
+use App\Models\QuizAttempt;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -14,7 +17,7 @@ class CertificateHelper
 {
     /**
      * Otomatis membuat draf sertifikat saat enrollment selesai (progress = 100%).
-     * Sertifikat awal berstatus 'draft' dan PDF overlay langsung di-generate.
+     * Seluruh identitas peserta, kelas, dan snapshot kompetensi dibekukan ke tabel certificates.
      */
     public static function issueCertificate(int $enrollmentId): ?Certificate
     {
@@ -37,22 +40,102 @@ class CertificateHelper
             return null;
         }
 
-        $certificateNumber = static::generateCertificateNumber($enrollment);
-        $verificationCode  = static::generateVerificationCode();
+        $user   = $enrollment->user;
+        $course = $enrollment->course;
 
-        // Buat record sertifikat sesuai skema migration baru (tanpa user_id & course_id langsung)
+        $certificateNumber  = static::generateCertificateNumber($enrollment);
+        $verificationCode   = static::generateVerificationCode();
+        $competencyData     = static::buildCompetencySnapshot($enrollment);
+
+        // Buat record sertifikat mandiri (self-contained) lengkap dengan arsip & snapshot nilai
         $certificate = Certificate::create([
-            'enrollment_id'      => $enrollment->id,
-            'certificate_number' => $certificateNumber,
-            'verification_code'  => $verificationCode,
-            'issued_at'          => now(),
-            'status'             => 'draft',
+            'enrollment_id'           => $enrollment->id,
+            'certificate_number'      => $certificateNumber,
+            'verification_code'       => $verificationCode,
+            'issued_at'               => now(),
+            // Arsip identitas peserta
+            'participant_name'        => $user?->name,
+            'participant_nik'         => $user?->nik,
+            'participant_institution' => $user?->institution,
+            // Arsip informasi pelatihan
+            'course_title'            => $course?->title,
+            'course_code'             => $course?->code,
+            'course_category'         => $course?->category,
+            // Snapshot nilai & unit kompetensi
+            'final_score'             => $competencyData['final_score'],
+            'competency_snapshot'     => $competencyData['modules'],
+            'status'                  => 'draft',
         ]);
 
         // Render PDF sertifikat awal
         static::renderCertificatePdf($certificate);
 
         return $certificate;
+    }
+
+    /**
+     * Membangun ringkasan kompetensi rata-rata per Pertemuan (Unit Kompetensi).
+     * Mengutamakan data dari enrollments.transcript_snapshot jika sudah tersedia.
+     */
+    public static function buildCompetencySnapshot(Enrollment $enrollment): array
+    {
+        $items = $enrollment->transcript_snapshot['items'] ?? null;
+
+        // Fallback: hitung langsung jika transcript_snapshot belum pernah dibekukan
+        if ($items === null && $enrollment->course_id) {
+            $snapshot = CourseProgressHelper::buildTranscriptSnapshot($enrollment, (int) $enrollment->course_id);
+            $items    = $snapshot['items'] ?? [];
+        }
+
+        $grouped = [];
+        foreach ($items ?? [] as $item) {
+            $key = $item['meeting_id'] ?? ('general_' . ($item['meeting_title'] ?? 'Umum'));
+
+            if (!isset($grouped[$key])) {
+                $grouped[$key] = [
+                    'meeting_id'     => $item['meeting_id'] ?? null,
+                    'meeting_number' => $item['meeting_number'] ?? null,
+                    'meeting_title'  => $item['meeting_title'] ?? 'Umum',
+                    'scores'         => [],
+                    'passing_scores' => [],
+                ];
+            }
+
+            $grouped[$key]['scores'][]         = (float) ($item['best_score'] ?? 0.0);
+            $grouped[$key]['passing_scores'][] = (float) ($item['passing_score'] ?? 70.0);
+        }
+
+        $modules     = [];
+        $moduleAvgs  = [];
+
+        foreach ($grouped as $group) {
+            $count = count($group['scores']);
+            if ($count === 0) {
+                continue;
+            }
+
+            $avgScore     = round(array_sum($group['scores']) / $count, 2);
+            $avgPassing   = round(array_sum($group['passing_scores']) / $count, 2);
+            $moduleAvgs[] = $avgScore;
+
+            $modules[] = [
+                'meeting_number' => $group['meeting_number'],
+                'unit_title'     => $group['meeting_title'],
+                'average_score'  => $avgScore,
+                'status'         => $avgScore >= $avgPassing ? 'Kompeten' : 'Belum Kompeten',
+            ];
+        }
+
+        usort($modules, function ($a, $b) {
+            return ($a['meeting_number'] ?? 999) <=> ($b['meeting_number'] ?? 999);
+        });
+
+        $finalScore = count($moduleAvgs) > 0 ? round(array_sum($moduleAvgs) / count($moduleAvgs), 2) : 0.0;
+
+        return [
+            'final_score' => $finalScore,
+            'modules'     => $modules,
+        ];
     }
 
     /**
@@ -80,6 +163,7 @@ class CertificateHelper
 
     /**
      * Regenerate file PDF sertifikat dari ulang (menghapus media lama & membuat file baru).
+     * Nilai dan identitas tetap identik karena dibaca langsung dari snapshot di tabel certificates.
      */
     public static function regenerateCertificate(Certificate $certificate): Certificate
     {
@@ -101,8 +185,8 @@ class CertificateHelper
         ]);
 
         $enrollment = $certificate->enrollment;
-        $user       = $enrollment->user;
-        $course     = $enrollment->course;
+        $user       = $enrollment?->user;
+        $course     = $enrollment?->course;
 
         // 1. Bersihkan file & record media lama (baik generated maupun signed) sebelum membuat yang baru
         if ($certificate->certificate_media_id && $certificate->media) {
@@ -123,20 +207,26 @@ class CertificateHelper
             $oldSignedMedia->delete();
         }
 
-        // 2. Ambil path fisik background template secara akurat menggunakan Storage::disk('public')->path()
+        // 2. Ambil path fisik background template secara akurat (jika relasi course masih ada)
         $bgPath = null;
-        if ($course->certificateBackground && Storage::disk('public')->exists($course->certificateBackground->file_path)) {
+        if ($course?->certificateBackground && Storage::disk('public')->exists($course->certificateBackground->file_path)) {
             $bgPath = Storage::disk('public')->path($course->certificateBackground->file_path);
         }
 
-        // 3. Siapkan data teks overlay untuk view PDF
+        // 3. Gunakan kolom snapshot/arsip sebagai sumber utama (fallback ke relasi jika data lama kosong)
+        $studentName = $certificate->participant_name ?? $user?->name ?? 'Peserta';
+        $courseTitle = $certificate->course_title ?? $course?->title ?? 'Pelatihan';
+        $courseCode  = $certificate->course_code ?? $course?->code ?? 'COURSE';
+
         $data = [
-            'certificateNumber' => $certificate->certificate_number,
-            'studentName'       => $user->name,
-            'courseTitle'       => $course->title,
-            'issuedDate'        => $certificate->issued_at ? $certificate->issued_at->format('d F Y') : now()->format('d F Y'),
-            'verificationCode'  => $certificate->verification_code,
-            'bgPath'            => $bgPath,
+            'certificateNumber'  => $certificate->certificate_number,
+            'studentName'        => $studentName,
+            'courseTitle'        => $courseTitle,
+            'issuedDate'         => $certificate->issued_at ? $certificate->issued_at->format('d F Y') : now()->format('d F Y'),
+            'verificationCode'   => $certificate->verification_code,
+            'bgPath'             => $bgPath,
+            'finalScore'         => $certificate->final_score,
+            'competencySnapshot' => $certificate->competency_snapshot ?? [],
         ];
 
         // 4. Render HTML ke PDF (A4 Landscape)
@@ -145,8 +235,8 @@ class CertificateHelper
             ->setOption(['isRemoteEnabled' => true, 'isHtml5ParserEnabled' => true]);
 
         // 5. Penamaan file PDF unik dengan akhiran timestamp agar bebas dari cache browser/OS
-        $cleanStudentName = Str::slug($user->name, '_');
-        $cleanCourseCode  = Str::slug($course->code ?? 'COURSE', '_');
+        $cleanStudentName = Str::slug($studentName, '_');
+        $cleanCourseCode  = Str::slug($courseCode, '_');
         $timestamp        = now()->format('YmdHis');
         $fileName         = "Sertifikat_{$cleanCourseCode}_{$cleanStudentName}_{$certificate->id}_{$timestamp}.pdf";
         $storagePath      = "certificates/{$fileName}";
@@ -166,7 +256,7 @@ class CertificateHelper
             'file_path'   => $storagePath,
             'mime_type'   => 'application/pdf',
             'file_size'   => $fileSize,
-            'uploaded_by' => $user->id,
+            'uploaded_by' => $user?->id ?? $certificate->approved_by,
         ]);
 
         // 8. Tautkan media baru ke sertifikat

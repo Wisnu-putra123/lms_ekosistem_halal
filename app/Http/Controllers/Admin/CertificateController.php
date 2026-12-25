@@ -27,15 +27,24 @@ class CertificateController extends Controller
         $courses = Course::orderBy('title', 'asc')->get();
 
         $certificates = Certificate::with([
+            'enrollment' => fn ($q) => $q->withTrashed(),
             'enrollment.user',
-            'enrollment.course',
+            'enrollment.course' => fn ($q) => $q->withTrashed(),
             'media',
             'signedMedia',
             'approver',
         ])
-        ->when($courseId, function ($query) use ($courseId) {
-            $query->whereHas('enrollment', function ($q) use ($courseId) {
-                $q->where('course_id', $courseId);
+        ->when($courseId, function ($query) use ($courseId, $courses) {
+            $selectedCourse = $courses->firstWhere('id', (int) $courseId);
+            $query->where(function ($q) use ($courseId, $selectedCourse) {
+                $q->whereHas('enrollment', function ($qe) use ($courseId) {
+                    $qe->withTrashed()->where('course_id', $courseId);
+                });
+
+                // Tetap tampilkan sertifikat mandiri jika enrollment sudah dihapus permanen
+                if ($selectedCourse) {
+                    $q->orWhere('course_code', $selectedCourse->code);
+                }
             });
         })
         ->when($status, function ($query) use ($status) {
@@ -45,6 +54,9 @@ class CertificateController extends Controller
             $query->where(function ($q) use ($search) {
                 $q->where('certificate_number', 'like', "%{$search}%")
                   ->orWhere('verification_code', 'like', "%{$search}%")
+                  ->orWhere('participant_name', 'like', "%{$search}%")
+                  ->orWhere('course_title', 'like', "%{$search}%")
+                  ->orWhere('course_code', 'like', "%{$search}%")
                   ->orWhereHas('enrollment.user', function ($qu) use ($search) {
                       $qu->where('name', 'like', "%{$search}%")
                          ->orWhere('email', 'like', "%{$search}%");
@@ -110,17 +122,29 @@ class CertificateController extends Controller
         $selectedIds = $request->input('selected_ids', []);
         $courseId    = $request->input('course_id');
 
-        $query = Certificate::with(['enrollment.user', 'enrollment.course', 'media', 'signedMedia']);
+        $query = Certificate::with([
+            'enrollment' => fn ($q) => $q->withTrashed(),
+            'enrollment.user',
+            'enrollment.course' => fn ($q) => $q->withTrashed(),
+            'media',
+            'signedMedia',
+        ]);
 
         if (!empty($selectedIds)) {
             $query->whereIn('id', $selectedIds);
             $zipPrefix = 'Selected_Sertifikat';
         } elseif (!empty($courseId)) {
-            $course = Course::find($courseId);
-            $query->whereHas('enrollment', function ($q) use ($courseId) {
-                $q->where('course_id', $courseId);
+            $course = Course::withTrashed()->find($courseId);
+            $query->where(function ($q) use ($courseId, $course) {
+                $q->whereHas('enrollment', function ($qe) use ($courseId) {
+                    $qe->withTrashed()->where('course_id', $courseId);
+                });
+
+                if ($course) {
+                    $q->orWhere('course_code', $course->code);
+                }
             })->where('status', 'draft');
-            $zipPrefix = 'Draft_Sertifikat_' . Str::slug($course->code ?? 'Course', '_');
+            $zipPrefix = 'Draft_Sertifikat_' . Str::slug($course?->code ?? 'Course', '_');
         } else {
             return back()->with('error', 'Pilih minimal satu sertifikat atau pilih filter kelas terlebih dahulu untuk mengunduh ZIP.');
         }
@@ -149,10 +173,9 @@ class CertificateController extends Controller
                 if ($activeMedia && Storage::disk('public')->exists($activeMedia->file_path)) {
                     $fileAbsolute = Storage::disk('public')->path($activeMedia->file_path);
 
-                    // Format nama file: Sertifikat_[KODE]_[ID]_[NamaStudent].pdf
-                    // ID diletakkan di depan agar memudahkan pencocokan otomatis saat Bulk Upload
-                    $courseCode  = Str::slug($cert->enrollment->course->code ?? 'CERT', '_');
-                    $studentName = Str::slug($cert->enrollment->user->name ?? 'Student', '_');
+                    // Prioritaskan kolom arsip/snapshot agar aman jika enrollment/course sudah dihapus
+                    $courseCode  = Str::slug($cert->course_code ?? $cert->enrollment?->course?->code ?? 'CERT', '_');
+                    $studentName = Str::slug($cert->participant_name ?? $cert->enrollment?->user?->name ?? 'Student', '_');
                     $insideName  = "Sertifikat_{$courseCode}_{$cert->id}_{$studentName}.pdf";
 
                     $zip->addFile($fileAbsolute, $insideName);
@@ -188,8 +211,11 @@ class CertificateController extends Controller
         $autoPublish = $request->boolean('auto_publish', false);
         $this->storeSignedPdfFile($certificate, $request->file('signed_pdf')->getRealPath(), $request->file('signed_pdf')->getClientOriginalName(), $autoPublish);
 
-        $statusMsg = $autoPublish ? 'dan langsung dipublikasikan ke Student' : 'dengan status Draft';
-        return back()->with('success', "Sertifikat ber-TTD untuk {$certificate->enrollment->user->name} berhasil diunggah {$statusMsg}.");
+        $certificate->load(['enrollment' => fn ($q) => $q->withTrashed(), 'enrollment.user']);
+        $studentName = $certificate->participant_name ?? $certificate->enrollment?->user?->name ?? 'Student';
+        $statusMsg   = $autoPublish ? 'dan langsung dipublikasikan ke Student' : 'dengan status Draft';
+
+        return back()->with('success', "Sertifikat ber-TTD untuk {$studentName} berhasil diunggah {$statusMsg}.");
     }
 
     /**
@@ -269,6 +295,7 @@ class CertificateController extends Controller
 
     /**
      * Regenerate ulang PDF Sertifikat dari template.
+     * Nilai dan identitas tetap konsisten karena dibaca dari kolom snapshot.
      */
     public function regenerate(Certificate $certificate)
     {
@@ -279,16 +306,12 @@ class CertificateController extends Controller
 
     /**
      * Helper internal: Mencocokkan nama file PDF dengan record Certificate di database.
-     * Mendukung pola:
-     * 1. Sertifikat_[KODE]_[ID]_[Nama].pdf (format bawaan Download ZIP)
-     * 2. Nama file yang mengandung Nomor Sertifikat (misal: CERT-SJH-2026-202611-0001)
      */
     private function matchCertificateFromFilename(string $filename): ?Certificate
     {
         $baseName = pathinfo($filename, PATHINFO_FILENAME);
 
         // Pola 1: Format bawaan downloadZip -> Sertifikat_{courseCode}_{id}_{studentName}
-        // Karena courseCode bisa mengandung tahun (misal sjh_2026), ambil semua segmen angka di antara underscore
         if (str_starts_with(strtolower($baseName), 'sertifikat_')) {
             if (preg_match_all('/(?:^|_)(\d+)(?:_|$)/', $baseName, $allMatches)) {
                 foreach ($allMatches[1] as $candidateId) {
@@ -319,7 +342,11 @@ class CertificateController extends Controller
      */
     private function storeSignedPdfFile(Certificate $certificate, string $sourceFilePath, string $originalName, bool $autoPublish): void
     {
-        $certificate->load(['enrollment.user', 'signedMedia']);
+        $certificate->load([
+            'enrollment' => fn ($q) => $q->withTrashed(),
+            'enrollment.user',
+            'signedMedia',
+        ]);
 
         // Hapus file signed lama jika ada
         if ($certificate->signed_media_id && $certificate->signedMedia) {
@@ -331,7 +358,7 @@ class CertificateController extends Controller
             $oldSigned->delete();
         }
 
-        $studentName = Str::slug($certificate->enrollment->user->name ?? 'Student', '_');
+        $studentName = Str::slug($certificate->participant_name ?? $certificate->enrollment?->user?->name ?? 'Student', '_');
         $timestamp   = now()->format('YmdHis');
         $fileName    = "Signed_Sertifikat_{$certificate->id}_{$studentName}_{$timestamp}.pdf";
         $storagePath = "certificates/signed/{$fileName}";

@@ -17,9 +17,10 @@ class GradebookController extends Controller
      */
     public function show(Request $request, Course $course)
     {
-        // 1. Ambil semua item Tugas & Kuis resmi yang terbit
+        // 1. Ambil semua item Tugas & Kuis resmi yang terbit dan tidak terhapus
         $assignments = Assignment::where('course_id', $course->id)
             ->whereIn('status', ['published', 'closed'])
+            ->whereNull('deleted_at')
             ->orderBy('meeting_id', 'asc')
             ->orderBy('id', 'asc')
             ->get();
@@ -48,7 +49,6 @@ class GradebookController extends Controller
         }
 
         // 3. Paginasi Database (10 Data per Halaman)
-        // Menyimpan parameter request agar link paginasi tidak mereset filter
         $enrollments = $enrollmentsQuery->paginate(10)->appends($request->query());
         $enrollmentIds = $enrollments->pluck('id');
 
@@ -89,7 +89,7 @@ class GradebookController extends Controller
                 }
 
                 $isPassed = !is_null($bestScore) && $bestScore >= $assignment->passing_score;
-                
+
                 if ($isPassed) {
                     $totalPassed++;
                 }
@@ -123,20 +123,20 @@ class GradebookController extends Controller
         $direction = $request->get('direction', 'desc') === 'asc' ? 'asc' : 'desc';
 
         if ($sort === 'progress') {
-            $sortedCollection = $direction === 'desc' 
-                ? $gradebookCollection->sortByDesc('progress') 
+            $sortedCollection = $direction === 'desc'
+                ? $gradebookCollection->sortByDesc('progress')
                 : $gradebookCollection->sortBy('progress');
         } elseif ($sort === 'average') {
-            $sortedCollection = $direction === 'desc' 
-                ? $gradebookCollection->sortByDesc('average_score') 
+            $sortedCollection = $direction === 'desc'
+                ? $gradebookCollection->sortByDesc('average_score')
                 : $gradebookCollection->sortBy('average_score');
         } elseif ($sort === 'name') {
-            $sortedCollection = $direction === 'desc' 
-                ? $gradebookCollection->sortByDesc(fn($item) => strtolower($item['user']->name)) 
+            $sortedCollection = $direction === 'desc'
+                ? $gradebookCollection->sortByDesc(fn($item) => strtolower($item['user']->name))
                 : $gradebookCollection->sortBy(fn($item) => strtolower($item['user']->name));
         } else {
-            $sortedCollection = $direction === 'desc' 
-                ? $gradebookCollection->sortByDesc(fn($item) => $item['enrollment']->enrolled_at) 
+            $sortedCollection = $direction === 'desc'
+                ? $gradebookCollection->sortByDesc(fn($item) => $item['enrollment']->enrolled_at)
                 : $gradebookCollection->sortBy(fn($item) => $item['enrollment']->enrolled_at);
         }
 
@@ -151,13 +151,11 @@ class GradebookController extends Controller
      */
     public function studentDetail(Course $course, Assignment $assignment, $enrollmentId)
     {
-        // 1. Cari Enrollment berdasarkan ID Enrollment, jika tidak ketemu cari berdasarkan User ID pada course ini
         $enrollment = Enrollment::with('user')
             ->where('id', $enrollmentId)
             ->first();
 
         if (!$enrollment) {
-            // Fallback jika yang terpassing adalah user_id
             $enrollment = Enrollment::with('user')
                 ->where('course_id', $course->id)
                 ->where('user_id', $enrollmentId)
@@ -168,7 +166,6 @@ class GradebookController extends Controller
         $user = $enrollment->user;
         $attempts = collect();
 
-        // 2. Query Attempt berdasarkan Enrollment ID
         if ($assignment->type === 'submission') {
             $attempts = AssignmentSubmission::where('assignment_id', $assignment->id)
                 ->where('enrollment_id', $enrollment->id)
@@ -196,6 +193,7 @@ class GradebookController extends Controller
 
         $assignments = Assignment::where('course_id', $course->id)
             ->whereIn('status', ['published', 'closed'])
+            ->whereNull('deleted_at')
             ->orderBy('meeting_id', 'asc')
             ->orderBy('id', 'asc')
             ->get();

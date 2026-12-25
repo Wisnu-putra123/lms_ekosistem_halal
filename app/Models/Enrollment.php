@@ -4,10 +4,11 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Enrollment extends Model
 {
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     protected $fillable = [
         'course_id',
@@ -15,13 +16,15 @@ class Enrollment extends Model
         'enrolled_at',
         'status',
         'completed_at',
-        'access_expires_at', // Pastikan kolom ini masuk fillable
+        'access_expires_at',
+        'transcript_snapshot', // Ditambahkan: Snapshot riwayat nilai saat lulus
     ];
 
     protected $casts = [
         'enrolled_at' => 'datetime',
         'completed_at' => 'datetime',
         'access_expires_at' => 'datetime',
+        'transcript_snapshot' => 'array',
     ];
 
     public function course()
@@ -58,14 +61,6 @@ class Enrollment extends Model
     {
         return $this->hasMany(MaterialView::class);
     }
-    // /**
-    //  * Relasi ke Course Progress.
-    //  */
-    // public function courseProgress()
-    // {
-    //     return $this->hasOne(CourseProgress::class, 'enrollment_id');
-    // }
-
 
     /**
      * Helper untuk mengecek apakah akses enrollment masih berlaku
@@ -88,4 +83,4 @@ class Enrollment extends Model
 
         return false;
     }
-}   
+}

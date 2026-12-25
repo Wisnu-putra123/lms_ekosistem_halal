@@ -14,6 +14,7 @@
             <span>Kembali ke Detail Course</span>
         </a>
     </div>
+
     <div class="bg-gradient-to-r from-[#123F35] via-[#123F35]/95 to-[#195e4f] p-4 sm:p-6 md:p-8 rounded-2xl border border-[#28745B]/50 shadow-md flex flex-col justify-between gap-4 sm:gap-6 text-white relative overflow-hidden">
         
         <!-- Detail Kursus & Selector Enrollment -->
@@ -28,6 +29,11 @@
                     <span class="px-2.5 py-0.5 rounded-md text-[10px] font-bold tracking-wider uppercase border {{ $currentEnrollment->status === 'active' ? 'bg-[#28745B] text-white border-white/20' : 'bg-[#E7C982] text-[#123F35] border-[#E7C982]' }}">
                         Enrollment: {{ $currentEnrollment->status }}
                     </span>
+                    @if(!empty($isSnapshot))
+                        <span class="px-2.5 py-0.5 rounded-md text-[10px] font-bold tracking-wider uppercase bg-white/20 text-[#E7C982] border border-[#E7C982]/40">
+                            Transkrip Arsip
+                        </span>
+                    @endif
                 </div>
                 <h1 class="text-lg sm:text-xl md:text-2xl font-bold text-white leading-snug break-words">Rekap Nilai: {{ $course->title }}</h1>
                 <p class="text-xs text-emerald-100/80 max-w-3xl leading-relaxed">Pantau capaian nilai, batas KKM, dan riwayat pengerjaan Anda.</p>
@@ -56,11 +62,11 @@
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div class="bg-white rounded-2xl border border-slate-300 p-4 shadow-2xs space-y-1">
             <span class="text-[10px] font-bold uppercase text-slate-500">Total Tugas & Quiz</span>
-            <div class="text-lg font-bold text-[#123F35]">{{ $assignments->count() }} Item</div>
+            <div class="text-lg font-bold text-[#123F35]">{{ $gradebookRows->count() }} Item</div>
         </div>
         <div class="bg-white rounded-2xl border border-slate-300 p-4 shadow-2xs space-y-1">
             <span class="text-[10px] font-bold uppercase text-slate-500">Item Tuntas (Lulus KKM)</span>
-            <div class="text-lg font-bold text-[#28745B]">{{ $totalPassed }} / {{ $assignments->count() }} Item</div>
+            <div class="text-lg font-bold text-[#28745B]">{{ $totalPassed }} / {{ $gradebookRows->count() }} Item</div>
         </div>
         <div class="bg-white rounded-2xl border border-slate-300 p-4 shadow-2xs space-y-1">
             <span class="text-[10px] font-bold uppercase text-slate-500">Rata-Rata Nilai Saya</span>
@@ -78,24 +84,6 @@
     <div class="bg-white rounded-2xl border border-slate-300 shadow-2xs overflow-hidden">
         <div class="overflow-x-auto">
             <table class="w-full text-left text-xs border-collapse">
-                
-                {{-- 
-                ===================================================================
-                VERSI HEADING 1: BACKGROUND CREAM (#F7F5EE)
-                ===================================================================
-                <thead>
-                    <tr class="bg-[#F7F5EE] border-b border-slate-300 text-[#123F35] uppercase tracking-wider">
-                        <th class="p-4 font-bold min-w-[200px]">Modul / Nama Tugas & Kuis</th>
-                        <th class="p-4 font-bold text-center min-w-[100px]">Tipe Item</th>
-                        <th class="p-4 font-bold text-center min-w-[100px]">KKM / Max</th>
-                        <th class="p-4 font-bold text-center min-w-[120px]">Nilai Terbaik Saya</th>
-                        <th class="p-4 font-bold text-center min-w-[120px]">Status Kelulusan</th>
-                        <th class="p-4 font-bold text-center min-w-[100px]">Aksi</th>
-                    </tr>
-                </thead>
-                --}}
-
-                <!-- VERSI HEADING 2: BACKGROUND HIJAU (#28745B) - ACTIVE DEFAULT -->
                 <thead>
                     <tr class="bg-[#28745B] text-white uppercase tracking-wider">
                         <th class="p-4 font-bold min-w-[200px]">Modul / Nama Tugas & Kuis</th>
@@ -108,20 +96,19 @@
                 </thead>
 
                 <tbody class="divide-y divide-slate-200">
-                    @forelse($assignments as $assignment)
+                    @forelse($gradebookRows as $row)
                         @php
-                            $scoreData = $scoresData[$assignment->id] ?? ['score' => null, 'is_passed' => false, 'attempt_count' => 0];
-                            $score = $scoreData['score'];
-                            $kkm = $assignment->passing_score;
+                            $score = $row['score'];
+                            $kkm   = $row['passing_score'];
 
                             if (is_null($score)) {
-                                $bgClass = 'bg-slate-50 border-slate-300 text-slate-500';
+                                $bgClass     = 'bg-slate-50 border-slate-300 text-slate-500';
                                 $statusBadge = '<span class="px-2.5 py-1 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-300 shadow-2xs">Belum Ada Attempt</span>';
                             } elseif ($score < $kkm) {
-                                $bgClass = 'bg-red-50 border-red-300 text-red-800 font-bold';
+                                $bgClass     = 'bg-red-50 border-red-300 text-red-800 font-bold';
                                 $statusBadge = '<span class="px-2.5 py-1 rounded-md text-[10px] font-bold bg-red-100 text-red-700 border border-red-300 shadow-2xs">Belum Lulus KKM</span>';
                             } else {
-                                $bgClass = 'bg-[#28745B]/10 border-[#28745B]/40 text-[#123F35] font-bold';
+                                $bgClass     = 'bg-[#28745B]/10 border-[#28745B]/40 text-[#123F35] font-bold';
                                 $statusBadge = '<span class="px-2.5 py-1 rounded-md text-[10px] font-bold bg-[#28745B]/15 text-[#28745B] border border-[#28745B]/40 shadow-2xs">✓ LULUS</span>';
                             }
                         @endphp
@@ -129,20 +116,22 @@
                         <tr class="hover:bg-[#F7F5EE]/40 transition">
                             <!-- Judul Tugas/Kuis -->
                             <td class="p-4 font-bold text-[#123F35]">
-                                <div>{{ $assignment->title }}</div>
-                                <span class="text-[10px] text-slate-500 font-normal">Pertemuan {{ $assignment->meeting->meeting_number ?? '-' }}</span>
+                                <div>{{ $row['title'] }}</div>
+                                <span class="text-[10px] text-slate-500 font-normal">
+                                    Pertemuan {{ $row['meeting_number'] }}@if(!empty($row['meeting_title']) && $row['meeting_title'] !== 'Umum') — {{ $row['meeting_title'] }}@endif
+                                </span>
                             </td>
 
                             <!-- Tipe -->
                             <td class="p-4 text-center">
-                                <span class="px-2.5 py-0.5 rounded-md text-[10px] font-bold uppercase border {{ $assignment->type === 'quiz' ? 'bg-[#E7C982]/30 text-[#123F35] border-[#E7C982]' : 'bg-[#28745B]/10 text-[#28745B] border-[#28745B]/30' }}">
-                                    {{ strtoupper($assignment->type) }}
+                                <span class="px-2.5 py-0.5 rounded-md text-[10px] font-bold uppercase border {{ $row['type'] === 'quiz' ? 'bg-[#E7C982]/30 text-[#123F35] border-[#E7C982]' : 'bg-[#28745B]/10 text-[#28745B] border-[#28745B]/30' }}">
+                                    {{ strtoupper($row['type']) }}
                                 </span>
                             </td>
 
                             <!-- KKM -->
                             <td class="p-4 text-center font-semibold text-slate-600">
-                                <span class="text-[#28745B] font-bold">{{ number_format($assignment->passing_score, 0) }}</span> / {{ number_format($assignment->max_score, 0) }}
+                                <span class="text-[#28745B] font-bold">{{ number_format($row['passing_score'], 0) }}</span> / {{ number_format($row['max_score'], 0) }}
                             </td>
 
                             <!-- Nilai Terbaik -->
@@ -152,7 +141,7 @@
                                         <span class="text-[11px] italic font-medium">Belum Ada</span>
                                     @else
                                         <div class="font-extrabold text-xs leading-none">{{ number_format($score, 2) }}</div>
-                                        <div class="text-[9px] opacity-75 mt-1">({{ $scoreData['attempt_count'] }} Attempt)</div>
+                                        <div class="text-[9px] opacity-75 mt-1">({{ $row['attempt_count'] }} Attempt)</div>
                                     @endif
                                 </div>
                             </td>
@@ -164,11 +153,15 @@
 
                             <!-- Tombol Lihat Detail -->
                             <td class="p-4 text-center align-middle">
-                                <a href="{{ route('student.courses.gradebook.detail', [$course->id, $assignment->id, 'enrollment_id' => $currentEnrollment->id]) }}" 
-                                   class="inline-flex items-center space-x-1 bg-[#28745B] hover:bg-[#123F35] text-white text-[11px] font-bold px-3 py-1.5 rounded-xl transition shadow-2xs"
-                                   title="Lihat riwayat attempt">
-                                    <span>Detail Attempt</span>
-                                </a>
+                                @if(!empty($row['assignment_id']))
+                                    <a href="{{ route('student.courses.gradebook.detail', [$course->id, $row['assignment_id'], 'enrollment_id' => $currentEnrollment->id]) }}" 
+                                       class="inline-flex items-center space-x-1 bg-[#28745B] hover:bg-[#123F35] text-white text-[11px] font-bold px-3 py-1.5 rounded-xl transition shadow-2xs"
+                                       title="Lihat riwayat attempt">
+                                        <span>Detail Attempt</span>
+                                    </a>
+                                @else
+                                    <span class="text-[11px] text-slate-400 italic">-</span>
+                                @endif
                             </td>
                         </tr>
                     @empty

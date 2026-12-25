@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Teacher;
 
 use App\Http\Controllers\Controller;
+use App\Models\Certificate;
 use App\Models\Course;
 use App\Models\Meeting;
 use Illuminate\Http\Request;
@@ -98,10 +99,28 @@ class MeetingController extends Controller
     {
         // $this->authorizeAccess($meeting->course);
 
+        $course = $meeting->course;
+
+        $hasCompletedEnrollment = $course->enrollments()->where('status', 'completed')->exists();
+        $hasPublishedCertificate = Certificate::where('status', 'published')
+            ->where(function ($q) use ($course) {
+                $q->whereHas('enrollment', fn ($eq) => $eq->where('course_id', $course->id))
+                  ->orWhere('course_code', $course->code);
+            })
+            ->exists();
+
+        if ($hasCompletedEnrollment || $hasPublishedCertificate) {
+            return back()->with(
+                'error',
+                'Pertemuan tidak dapat dihapus karena pelatihan ini sudah meluluskan peserta atau memiliki sertifikat yang telah terbit (published).'
+            );
+        }
+
         $meeting->delete();
 
         return back()->with('success', 'Pertemuan berhasil dihapus.');
     }
+
 
     /**
      * Helper privat untuk mengecek akses pengajar.

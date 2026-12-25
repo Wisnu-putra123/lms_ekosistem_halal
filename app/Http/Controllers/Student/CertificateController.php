@@ -17,15 +17,17 @@ class CertificateController extends Controller
     {
         $userId = Auth::id();
 
-        // Ambil semua sertifikat ('draft' maupun 'published') milik student
+        // Ambil semua sertifikat ('draft' maupun 'published') milik student, termasuk jika enrollment di-soft delete
         $certificates = Certificate::with([
+            'enrollment' => fn ($q) => $q->withTrashed(),
+            'enrollment.course' => fn ($q) => $q->withTrashed(),
             'enrollment.course.thumbnail',
             'enrollment.course.certificateBackground',
             'media',
             'signedMedia',
         ])
         ->whereHas('enrollment', function ($query) use ($userId) {
-            $query->where('user_id', $userId);
+            $query->withTrashed()->where('user_id', $userId);
         })
         ->latest('created_at')
         ->get();
@@ -41,13 +43,15 @@ class CertificateController extends Controller
         $userId = Auth::id();
 
         $certificate = Certificate::with([
+            'enrollment' => fn ($q) => $q->withTrashed(),
+            'enrollment.course' => fn ($q) => $q->withTrashed(),
             'enrollment.course.certificateBackground',
             'enrollment.user',
             'media',
             'signedMedia',
         ])
         ->whereHas('enrollment', function ($query) use ($userId) {
-            $query->where('user_id', $userId);
+            $query->withTrashed()->where('user_id', $userId);
         })
         ->findOrFail($id);
 
@@ -69,13 +73,14 @@ class CertificateController extends Controller
         $userId = Auth::id();
 
         $certificate = Certificate::with([
-            'enrollment.course',
+            'enrollment' => fn ($q) => $q->withTrashed(),
+            'enrollment.course' => fn ($q) => $q->withTrashed(),
             'enrollment.user',
             'media',
             'signedMedia',
         ])
         ->whereHas('enrollment', function ($query) use ($userId) {
-            $query->where('user_id', $userId);
+            $query->withTrashed()->where('user_id', $userId);
         })
         ->findOrFail($id);
 
@@ -94,9 +99,9 @@ class CertificateController extends Controller
         // Bersihkan cache status file PHP agar selalu membaca byte terbaru
         clearstatcache(true);
 
-        // Buat nama file unduhan bersih + version tag waktu update media agar tidak bentrok dengan cache browser/Downloads
-        $studentName  = Str::slug($certificate->enrollment->user->name ?? 'Student', '_');
-        $courseCode   = Str::slug($certificate->enrollment->course->code ?? 'COURSE', '_');
+        // Prioritaskan kolom arsip/snapshot untuk penamaan file unduhan
+        $studentName  = Str::slug($certificate->participant_name ?? $certificate->enrollment?->user?->name ?? 'Student', '_');
+        $courseCode   = Str::slug($certificate->course_code ?? $certificate->enrollment?->course?->code ?? 'COURSE', '_');
         $versionTag   = $activeMedia->updated_at ? $activeMedia->updated_at->format('YmdHis') : now()->format('YmdHis');
         $downloadName = "Sertifikat_{$courseCode}_{$studentName}_{$versionTag}.pdf";
 
