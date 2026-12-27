@@ -64,6 +64,11 @@ Route::middleware('auth')->group(function () {
     Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.updatePassword');
     Route::delete('/profile/photo', [ProfileController::class, 'destroyPhoto'])->name('profile.photo.destroy');
 
+    // CRUD Sertifikat Pengajar (khusus Teacher pada halaman profilnya)
+    Route::post('/profile/teacher-certificates', [ProfileController::class, 'storeTeacherCertificate'])->name('profile.teacher-certificates.store');
+    Route::put('/profile/teacher-certificates/{certificate}', [ProfileController::class, 'updateTeacherCertificate'])->name('profile.teacher-certificates.update');
+    Route::delete('/profile/teacher-certificates/{certificate}', [ProfileController::class, 'destroyTeacherCertificate'])->name('profile.teacher-certificates.destroy');
+    
     // =========================================================================
     // ADMIN ROUTES
     // =========================================================================

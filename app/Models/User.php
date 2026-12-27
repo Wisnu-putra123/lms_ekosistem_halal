@@ -136,6 +136,15 @@ class User extends Authenticatable
         return $this->belongsTo(Media::class, 'ijazah_media_id');
     }
 
+    /**
+     * Relasi Bukti Sertifikat Pengajar (One-to-Many).
+     */
+    public function teacherCertificates()
+    {
+        return $this->hasMany(TeacherCertificate::class);
+    }
+
+
     /* --- HELPER ACCESSORS / URL ACCESSIBLE --- */
 
     /**

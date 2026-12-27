@@ -82,7 +82,7 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                         <label for="role" class="block text-xs font-bold text-[#123F35] mb-1">Role / Hak Akses Pengguna <span class="text-red-500">*</span></label>
-                        <select id="role" name="role" required
+                        <select id="role" name="role" required onchange="toggleRoleSpecificSections()"
                                 class="w-full px-3.5 py-2.5 bg-slate-50/60 border border-slate-300 rounded-xl text-xs sm:text-sm font-semibold text-[#123F35] focus:outline-none focus:ring-2 focus:ring-[#28745B] focus:bg-white transition cursor-pointer">
                             <option value="student" {{ old('role', 'student') === 'student' ? 'selected' : '' }}>Student (Peserta)</option>
                             <option value="teacher" {{ old('role') === 'teacher' ? 'selected' : '' }}>Teacher (Pengajar)</option>
@@ -183,91 +183,146 @@
                     </div>
                 </div>
 
-                <!-- Grid NIK KTP & Berkas KTP -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
-                    <div>
-                        <label for="nik" class="block text-xs font-bold text-[#123F35] mb-1">Nomor NIK KTP</label>
-                        <div class="relative">
-                            <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3 3 0 00-3 3h6a3 3 0 00-3-3z"></path>
-                                </svg>
-                            </span>
-                            <input type="text" id="nik" name="nik" value="{{ old('nik') }}" maxlength="16" placeholder="16 digit angka NIK"
-                                   class="w-full pl-9 pr-4 py-2.5 bg-slate-50/60 border border-slate-300 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#28745B] focus:bg-white transition">
+                <!-- KHUSUS STUDENT: KTP, KK, dan Ijazah Terakhir -->
+                <div id="student-documents-section" class="space-y-5 pt-2 border-t border-slate-100">
+                    <!-- Grid NIK KTP & Berkas KTP -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label for="nik" class="block text-xs font-bold text-[#123F35] mb-1">Nomor NIK KTP</label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3 3 0 00-3 3h6a3 3 0 00-3-3z"></path>
+                                    </svg>
+                                </span>
+                                <input type="text" id="nik" name="nik" value="{{ old('nik') }}" maxlength="16" placeholder="16 digit angka NIK"
+                                       class="w-full pl-9 pr-4 py-2.5 bg-slate-50/60 border border-slate-300 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#28745B] focus:bg-white transition">
+                            </div>
+                            @error('nik')
+                                <p class="text-xs text-red-600 mt-1 font-semibold">{{ $message }}</p>
+                            @enderror
                         </div>
-                        @error('nik')
-                            <p class="text-xs text-red-600 mt-1 font-semibold">{{ $message }}</p>
-                        @enderror
+
+                        <div>
+                            <label for="ktp" class="block text-xs font-bold text-[#123F35] mb-1">Unggah Berkas KTP</label>
+                            <input type="file" id="ktp" name="ktp" accept=".pdf,.jpg,.jpeg,.png,image/jpeg,image/png,application/pdf"
+                                   class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-[#123F35] file:text-white hover:file:bg-[#28745B] border border-slate-300 rounded-xl bg-slate-50/60 focus:outline-none cursor-pointer transition">
+                            <p class="text-[11px] text-slate-400 mt-1">PDF, JPG, JPEG, atau PNG. Maksimal 5MB.</p>
+                            @error('ktp')
+                                <p class="text-xs text-red-600 mt-1 font-semibold">{{ $message }}</p>
+                            @enderror
+                        </div>
                     </div>
 
-                    <div>
-                        <label for="ktp" class="block text-xs font-bold text-[#123F35] mb-1">Unggah Berkas KTP</label>
-                        <input type="file" id="ktp" name="ktp" accept=".pdf,.jpg,.jpeg,.png,image/jpeg,image/png,application/pdf"
-                               class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-[#123F35] file:text-white hover:file:bg-[#28745B] border border-slate-300 rounded-xl bg-slate-50/60 focus:outline-none cursor-pointer transition">
-                        <p class="text-[11px] text-slate-400 mt-1">PDF, JPG, JPEG, atau PNG. Maksimal 5MB.</p>
-                        @error('ktp')
-                            <p class="text-xs text-red-600 mt-1 font-semibold">{{ $message }}</p>
-                        @enderror
+                    <!-- Grid Nomor KK & Berkas KK -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label for="family_card_number" class="block text-xs font-bold text-[#123F35] mb-1">Nomor Kartu Keluarga (KK)</label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                                    </svg>
+                                </span>
+                                <input type="text" id="family_card_number" name="family_card_number" value="{{ old('family_card_number') }}" maxlength="16" placeholder="16 digit angka Nomor KK"
+                                       class="w-full pl-9 pr-4 py-2.5 bg-slate-50/60 border border-slate-300 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#28745B] focus:bg-white transition">
+                            </div>
+                            @error('family_card_number')
+                                <p class="text-xs text-red-600 mt-1 font-semibold">{{ $message }}</p>
+                            @enderror
+                        </div>
+
+                        <div>
+                            <label for="kk" class="block text-xs font-bold text-[#123F35] mb-1">Unggah Berkas KK</label>
+                            <input type="file" id="kk" name="kk" accept=".pdf,.jpg,.jpeg,.png,image/jpeg,image/png,application/pdf"
+                                   class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-[#123F35] file:text-white hover:file:bg-[#28745B] border border-slate-300 rounded-xl bg-slate-50/60 focus:outline-none cursor-pointer transition">
+                            <p class="text-[11px] text-slate-400 mt-1">PDF, JPG, JPEG, atau PNG. Maksimal 5MB.</p>
+                            @error('kk')
+                                <p class="text-xs text-red-600 mt-1 font-semibold">{{ $message }}</p>
+                            @enderror
+                        </div>
+                    </div>
+
+                    <!-- Grid Nomor Ijazah & Berkas Ijazah -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label for="ijazah_number" class="block text-xs font-bold text-[#123F35] mb-1">Nomor Ijazah Terakhir</label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 14l9-5-9-5-9 5 9 5z"></path>
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z"></path>
+                                    </svg>
+                                </span>
+                                <input type="text" id="ijazah_number" name="ijazah_number" value="{{ old('ijazah_number') }}" maxlength="100" placeholder="Masukkan nomor ijazah"
+                                       class="w-full pl-9 pr-4 py-2.5 bg-slate-50/60 border border-slate-300 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#28745B] focus:bg-white transition">
+                            </div>
+                            @error('ijazah_number')
+                                <p class="text-xs text-red-600 mt-1 font-semibold">{{ $message }}</p>
+                            @enderror
+                        </div>
+
+                        <div>
+                            <label for="ijazah" class="block text-xs font-bold text-[#123F35] mb-1">Unggah Berkas Ijazah</label>
+                            <input type="file" id="ijazah" name="ijazah" accept=".pdf,.jpg,.jpeg,.png,image/jpeg,image/png,application/pdf"
+                                   class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-[#123F35] file:text-white hover:file:bg-[#28745B] border border-slate-300 rounded-xl bg-slate-50/60 focus:outline-none cursor-pointer transition">
+                            <p class="text-[11px] text-slate-400 mt-1">PDF, JPG, JPEG, atau PNG. Maksimal 5MB.</p>
+                            @error('ijazah')
+                                <p class="text-xs text-red-600 mt-1 font-semibold">{{ $message }}</p>
+                            @enderror
+                        </div>
                     </div>
                 </div>
 
-                <!-- Grid Nomor KK & Berkas KK -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                        <label for="family_card_number" class="block text-xs font-bold text-[#123F35] mb-1">Nomor Kartu Keluarga (KK)</label>
-                        <div class="relative">
-                            <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
-                                </svg>
-                            </span>
-                            <input type="text" id="family_card_number" name="family_card_number" value="{{ old('family_card_number') }}" maxlength="16" placeholder="16 digit angka Nomor KK"
-                                   class="w-full pl-9 pr-4 py-2.5 bg-slate-50/60 border border-slate-300 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#28745B] focus:bg-white transition">
+                <!-- KHUSUS TEACHER: Bukti Sertifikat Pengajar (Multi-Upload / Repeater) -->
+                <div id="teacher-certificates-section" class="hidden space-y-4 pt-3 border-t border-slate-100">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                            <h4 class="text-xs sm:text-sm font-bold text-[#123F35]">Bukti Sertifikat Pengajar</h4>
+                            <p class="text-[11px] text-slate-500">Anda dapat menambahkan lebih dari satu bukti sertifikat pengajar (PDF, JPG, JPEG, PNG. Maks 5MB per file).</p>
                         </div>
-                        @error('family_card_number')
-                            <p class="text-xs text-red-600 mt-1 font-semibold">{{ $message }}</p>
-                        @enderror
+                        <button type="button" onclick="addCertificateRow()"
+                                class="inline-flex items-center justify-center px-3.5 py-2 rounded-xl bg-[#28745B]/10 hover:bg-[#28745B] text-[#123F35] hover:text-white text-xs font-bold transition cursor-pointer">
+                            + Tambah Sertifikat
+                        </button>
                     </div>
 
-                    <div>
-                        <label for="kk" class="block text-xs font-bold text-[#123F35] mb-1">Unggah Berkas KK</label>
-                        <input type="file" id="kk" name="kk" accept=".pdf,.jpg,.jpeg,.png,image/jpeg,image/png,application/pdf"
-                               class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-[#123F35] file:text-white hover:file:bg-[#28745B] border border-slate-300 rounded-xl bg-slate-50/60 focus:outline-none cursor-pointer transition">
-                        <p class="text-[11px] text-slate-400 mt-1">PDF, JPG, JPEG, atau PNG. Maksimal 5MB.</p>
-                        @error('kk')
-                            <p class="text-xs text-red-600 mt-1 font-semibold">{{ $message }}</p>
-                        @enderror
-                    </div>
-                </div>
-
-                <!-- Grid Nomor Ijazah & Berkas Ijazah -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                        <label for="ijazah_number" class="block text-xs font-bold text-[#123F35] mb-1">Nomor Ijazah Terakhir</label>
-                        <div class="relative">
-                            <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 14l9-5-9-5-9 5 9 5z"></path>
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z"></path>
-                                </svg>
-                            </span>
-                            <input type="text" id="ijazah_number" name="ijazah_number" value="{{ old('ijazah_number') }}" maxlength="100" placeholder="Masukkan nomor ijazah"
-                                   class="w-full pl-9 pr-4 py-2.5 bg-slate-50/60 border border-slate-300 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#28745B] focus:bg-white transition">
+                    <div id="certificates-container" class="space-y-3">
+                        <div class="certificate-row p-4 bg-[#F7F5EE]/80 rounded-2xl border border-[#28745B]/25 space-y-3">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[11px] font-bold text-[#123F35]">Sertifikat #1</span>
+                                <button type="button" onclick="removeCertificateRow(this)" class="text-[11px] font-bold text-red-600 hover:text-red-800 cursor-pointer hidden btn-remove-cert">
+                                    Hapus Baris
+                                </button>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-[11px] font-bold text-[#123F35] mb-1">Judul / Nama Sertifikat</label>
+                                    <input type="text" name="teacher_certificates[0][title]" placeholder="Contoh: Sertifikat Penyelia Halal"
+                                           class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#28745B]">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold text-[#123F35] mb-1">Nomor Sertifikat (Opsional)</label>
+                                    <input type="text" name="teacher_certificates[0][certificate_number]" placeholder="Contoh: CERT-2026-001"
+                                           class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#28745B]">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold text-[#123F35] mb-1">Lembaga Penerbit (Opsional)</label>
+                                    <input type="text" name="teacher_certificates[0][issuer]" placeholder="Contoh: BPJPH / BNSP"
+                                           class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#28745B]">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold text-[#123F35] mb-1">Tanggal Terbit (Opsional)</label>
+                                    <input type="date" name="teacher_certificates[0][issued_at]"
+                                           class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#28745B]">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-[#123F35] mb-1">Berkas Sertifikat</label>
+                                <input type="file" name="teacher_certificates[0][file]" accept=".pdf,.jpg,.jpeg,.png,image/jpeg,image/png,application/pdf"
+                                       class="w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#123F35] file:text-white hover:file:bg-[#28745B] border border-slate-300 rounded-xl bg-white focus:outline-none cursor-pointer transition">
+                            </div>
                         </div>
-                        @error('ijazah_number')
-                            <p class="text-xs text-red-600 mt-1 font-semibold">{{ $message }}</p>
-                        @enderror
-                    </div>
-
-                    <div>
-                        <label for="ijazah" class="block text-xs font-bold text-[#123F35] mb-1">Unggah Berkas Ijazah</label>
-                        <input type="file" id="ijazah" name="ijazah" accept=".pdf,.jpg,.jpeg,.png,image/jpeg,image/png,application/pdf"
-                               class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-[#123F35] file:text-white hover:file:bg-[#28745B] border border-slate-300 rounded-xl bg-slate-50/60 focus:outline-none cursor-pointer transition">
-                        <p class="text-[11px] text-slate-400 mt-1">PDF, JPG, JPEG, atau PNG. Maksimal 5MB.</p>
-                        @error('ijazah')
-                            <p class="text-xs text-red-600 mt-1 font-semibold">{{ $message }}</p>
-                        @enderror
                     </div>
                 </div>
 
@@ -298,6 +353,8 @@
 </div>
 
 <script>
+    let certIndex = 1;
+
     function toggleCreateUserPassword(inputId, btn) {
         const input = document.getElementById(inputId);
         const eyeOpen = btn.querySelector('.eye-open');
@@ -313,5 +370,107 @@
             eyeClosed.classList.add('hidden');
         }
     }
+
+    function setSectionInputsDisabled(sectionEl, isDisabled) {
+        if (!sectionEl) return;
+        sectionEl.querySelectorAll('input, select, textarea').forEach(el => {
+            el.disabled = isDisabled;
+        });
+    }
+
+    function toggleRoleSpecificSections() {
+        const role = document.getElementById('role').value;
+        const studentSection = document.getElementById('student-documents-section');
+        const teacherSection = document.getElementById('teacher-certificates-section');
+
+        if (role === 'student') {
+            studentSection.classList.remove('hidden');
+            setSectionInputsDisabled(studentSection, false);
+
+            teacherSection.classList.add('hidden');
+            setSectionInputsDisabled(teacherSection, true);
+        } else if (role === 'teacher') {
+            studentSection.classList.add('hidden');
+            setSectionInputsDisabled(studentSection, true);
+
+            teacherSection.classList.remove('hidden');
+            setSectionInputsDisabled(teacherSection, false);
+        } else {
+            studentSection.classList.add('hidden');
+            setSectionInputsDisabled(studentSection, true);
+
+            teacherSection.classList.add('hidden');
+            setSectionInputsDisabled(teacherSection, true);
+        }
+    }
+
+    function addCertificateRow() {
+        const container = document.getElementById('certificates-container');
+        const idx = certIndex++;
+        const row = document.createElement('div');
+        row.className = 'certificate-row p-4 bg-[#F7F5EE]/80 rounded-2xl border border-[#28745B]/25 space-y-3';
+        row.innerHTML = `
+            <div class="flex items-center justify-between">
+                <span class="text-[11px] font-bold text-[#123F35] cert-number-label">Sertifikat</span>
+                <button type="button" onclick="removeCertificateRow(this)" class="text-[11px] font-bold text-red-600 hover:text-red-800 cursor-pointer btn-remove-cert">
+                    Hapus Baris
+                </button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-[11px] font-bold text-[#123F35] mb-1">Judul / Nama Sertifikat</label>
+                    <input type="text" name="teacher_certificates[${idx}][title]" placeholder="Contoh: Sertifikat Penyelia Halal"
+                           class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#28745B]">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-[#123F35] mb-1">Nomor Sertifikat (Opsional)</label>
+                    <input type="text" name="teacher_certificates[${idx}][certificate_number]" placeholder="Contoh: CERT-2026-001"
+                           class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#28745B]">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-[#123F35] mb-1">Lembaga Penerbit (Opsional)</label>
+                    <input type="text" name="teacher_certificates[${idx}][issuer]" placeholder="Contoh: BPJPH / BNSP"
+                           class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#28745B]">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-[#123F35] mb-1">Tanggal Terbit (Opsional)</label>
+                    <input type="date" name="teacher_certificates[${idx}][issued_at]"
+                           class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#28745B]">
+                </div>
+            </div>
+            <div>
+                <label class="block text-[11px] font-bold text-[#123F35] mb-1">Berkas Sertifikat</label>
+                <input type="file" name="teacher_certificates[${idx}][file]" accept=".pdf,.jpg,.jpeg,.png,image/jpeg,image/png,application/pdf"
+                       class="w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#123F35] file:text-white hover:file:bg-[#28745B] border border-slate-300 rounded-xl bg-white focus:outline-none cursor-pointer transition">
+            </div>
+        `;
+        container.appendChild(row);
+        updateCertificateRowLabels();
+    }
+
+    function removeCertificateRow(btn) {
+        const row = btn.closest('.certificate-row');
+        if (row) {
+            row.remove();
+            updateCertificateRowLabels();
+        }
+    }
+
+    function updateCertificateRowLabels() {
+        const rows = document.querySelectorAll('#certificates-container .certificate-row');
+        rows.forEach((row, index) => {
+            const label = row.querySelector('span');
+            if (label) label.textContent = `Sertifikat #${index + 1}`;
+            const removeBtn = row.querySelector('.btn-remove-cert');
+            if (removeBtn) {
+                removeBtn.classList.toggle('hidden', rows.length === 1);
+            }
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        toggleRoleSpecificSections();
+        updateCertificateRowLabels();
+    });
 </script>
 @endsection

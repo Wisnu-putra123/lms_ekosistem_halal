@@ -85,4 +85,13 @@ class Media extends Model
     {
         return $this->hasMany(SubmissionAttachment::class);
     }
+
+    /**
+     * Sertifikat Pengajar yang menggunakan media ini.
+     */
+    public function teacherCertificate()
+    {
+        return $this->hasOne(TeacherCertificate::class);
+    }
+
 }
