@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Media;
+use App\Models\TeacherCertificate;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -15,8 +17,15 @@ class ProfileController extends Controller
      */
     public function edit(Request $request)
     {
-        // Load seluruh relasi dokumen media (Foto Profil, KTP, KK, dan Ijazah)
-        $user = $request->user()->load(['profilePhotoMedia', 'ktpMedia', 'kkMedia', 'ijazahMedia']);
+        $relations = ['profilePhotoMedia'];
+
+        if ($request->user()->role === 'student') {
+            $relations = array_merge($relations, ['ktpMedia', 'kkMedia', 'ijazahMedia']);
+        } elseif ($request->user()->role === 'teacher') {
+            $relations[] = 'teacherCertificates.media';
+        }
+
+        $user = $request->user()->load($relations);
 
         return view('profile.edit', compact('user'));
     }
@@ -27,170 +36,249 @@ class ProfileController extends Controller
     public function update(Request $request)
     {
         $user = $request->user();
+        $isStudent = $user->role === 'student';
+        $isTeacher = $user->role === 'teacher';
 
-        $validated = $request->validate([
-            'name'               => ['required', 'string', 'max:255'],
-            'email'              => ['required', 'string', 'email', 'max:255', Rule::unique('users')->ignore($user->id)],
-            'profile_photo'      => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
-            'phone'              => ['required', 'string', 'max:20'],
-            'nik'                => ['required', 'string', 'size:16'],
-            'ktp'                => ['nullable', 'file', 'mimes:jpeg,png,jpg,pdf', 'max:2048'],
-            'family_card_number' => ['required', 'string', 'size:16'],
-            'kk'                 => ['nullable', 'file', 'mimes:jpeg,png,jpg,pdf', 'max:2048'],
-            'ijazah_number'      => ['required', 'string', 'max:100'],
-            'ijazah'             => ['nullable', 'file', 'mimes:jpeg,png,jpg,pdf', 'max:2048'],
-            'address'            => ['required', 'string'],
-            'institution'        => ['required', 'string', 'max:255'],
-        ], [
-            'name.required'               => 'Nama lengkap wajib diisi.',
-            'name.max'                    => 'Nama lengkap maksimal 255 karakter.',
-            'email.required'              => 'Email wajib diisi.',
-            'email.email'                 => 'Format email tidak valid.',
-            'email.unique'                => 'Email sudah digunakan oleh pengguna lain.',
-            'profile_photo.image'         => 'Berkas foto profil harus berupa gambar.',
-            'profile_photo.mimes'         => 'Format foto profil harus jpeg, png, jpg, atau webp.',
-            'profile_photo.max'           => 'Ukuran foto profil maksimal 2MB.',
-            'phone.required'              => 'Nomor telepon wajib diisi.',
-            'phone.max'                   => 'Nomor telepon maksimal 20 karakter.',
-            'nik.required'                => 'Nomor NIK KTP wajib diisi.',
-            'nik.size'                    => 'Nomor NIK KTP harus terdiri dari 16 digit.',
-            'ktp.mimes'                   => 'Format berkas KTP harus berupa JPEG, PNG, JPG, atau PDF.',
-            'ktp.max'                     => 'Ukuran berkas KTP maksimal 2MB.',
-            'family_card_number.required' => 'Nomor Kartu Keluarga (KK) wajib diisi.',
-            'family_card_number.size'     => 'Nomor Kartu Keluarga (KK) harus terdiri dari 16 digit.',
-            'kk.mimes'                    => 'Format berkas KK harus berupa JPEG, PNG, JPG, atau PDF.',
-            'kk.max'                      => 'Ukuran berkas KK maksimal 2MB.',
-            'ijazah_number.required'      => 'Nomor Ijazah wajib diisi.',
-            'ijazah_number.max'           => 'Nomor Ijazah maksimal 100 karakter.',
-            'ijazah.mimes'                => 'Format berkas Ijazah harus berupa JPEG, PNG, JPG, atau PDF.',
-            'ijazah.max'                  => 'Ukuran berkas Ijazah maksimal 2MB.',
-            'address.required'            => 'Alamat lengkap wajib diisi.',
-            'institution.required'        => 'Asal instansi wajib diisi.',
-        ]);
+        $rules = [
+            'name'          => ['required', 'string', 'max:255'],
+            'email'         => ['required', 'string', 'email', 'max:255', Rule::unique('users')->ignore($user->id)],
+            'profile_photo' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
+            'phone'         => ['required', 'string', 'max:20'],
+            'address'       => ['required', 'string'],
+            'institution'   => ['required', 'string', 'max:255'],
+        ];
 
-        $profileMediaId = $user->profile_photo;
-        $ktpMediaId     = $user->ktp_media_id;
-        $kkMediaId      = $user->kk_media_id;
-        $ijazahMediaId  = $user->ijazah_media_id;
+        $messages = [
+            'name.required'        => 'Nama lengkap wajib diisi.',
+            'name.max'             => 'Nama lengkap maksimal 255 karakter.',
+            'email.required'       => 'Email wajib diisi.',
+            'email.email'          => 'Format email tidak valid.',
+            'email.unique'         => 'Email sudah digunakan oleh pengguna lain.',
+            'profile_photo.image'  => 'Berkas foto profil harus berupa gambar.',
+            'profile_photo.mimes'  => 'Format foto profil harus jpeg, png, jpg, atau webp.',
+            'profile_photo.max'    => 'Ukuran foto profil maksimal 2MB.',
+            'phone.required'       => 'Nomor telepon wajib diisi.',
+            'phone.max'            => 'Nomor telepon maksimal 20 karakter.',
+            'address.required'     => 'Alamat lengkap wajib diisi.',
+            'institution.required' => 'Asal instansi wajib diisi.',
+        ];
 
-        // 1. Proses unggah foto profil jika ada berkas baru
+        if ($isStudent) {
+            $rules = array_merge($rules, [
+                'nik'                => ['required', 'string', 'size:16'],
+                'ktp'                => ['nullable', 'file', 'mimes:jpeg,png,jpg,pdf', 'max:2048'],
+                'family_card_number' => ['required', 'string', 'size:16'],
+                'kk'                 => ['nullable', 'file', 'mimes:jpeg,png,jpg,pdf', 'max:2048'],
+                'ijazah_number'      => ['required', 'string', 'max:100'],
+                'ijazah'             => ['nullable', 'file', 'mimes:jpeg,png,jpg,pdf', 'max:2048'],
+            ]);
+
+            $messages = array_merge($messages, [
+                'nik.required'                => 'Nomor NIK KTP wajib diisi.',
+                'nik.size'                    => 'Nomor NIK KTP harus terdiri dari 16 digit.',
+                'ktp.mimes'                   => 'Format berkas KTP harus berupa JPEG, PNG, JPG, atau PDF.',
+                'ktp.max'                     => 'Ukuran berkas KTP maksimal 2MB.',
+                'family_card_number.required' => 'Nomor Kartu Keluarga (KK) wajib diisi.',
+                'family_card_number.size'     => 'Nomor Kartu Keluarga (KK) harus terdiri dari 16 digit.',
+                'kk.mimes'                    => 'Format berkas KK harus berupa JPEG, PNG, JPG, atau PDF.',
+                'kk.max'                      => 'Ukuran berkas KK maksimal 2MB.',
+                'ijazah_number.required'      => 'Nomor Ijazah wajib diisi.',
+                'ijazah_number.max'           => 'Nomor Ijazah maksimal 100 karakter.',
+                'ijazah.mimes'                => 'Format berkas Ijazah harus berupa JPEG, PNG, JPG, atau PDF.',
+                'ijazah.max'                  => 'Ukuran berkas Ijazah maksimal 2MB.',
+            ]);
+        }
+
+        if ($isTeacher) {
+            $rules = array_merge($rules, [
+                'teacher_certificates'                      => ['nullable', 'array'],
+                'teacher_certificates.*.title'              => ['nullable', 'string', 'max:255'],
+                'teacher_certificates.*.certificate_number' => ['nullable', 'string', 'max:100'],
+                'teacher_certificates.*.issuer'             => ['nullable', 'string', 'max:255'],
+                'teacher_certificates.*.issued_at'          => ['nullable', 'date'],
+                'teacher_certificates.*.file'               => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+            ]);
+
+            $messages = array_merge($messages, [
+                'teacher_certificates.*.file.mimes' => 'Format file sertifikat harus PDF, JPG, JPEG, atau PNG.',
+                'teacher_certificates.*.file.max'   => 'Ukuran file sertifikat maksimal 5MB.',
+            ]);
+        }
+
+        $validated = $request->validate($rules, $messages);
+
+        $updateData = [
+            'name'        => $validated['name'],
+            'email'       => $validated['email'],
+            'phone'       => $validated['phone'],
+            'address'     => $validated['address'],
+            'institution' => $validated['institution'],
+        ];
+
+        // 1. Foto profil
         if ($request->hasFile('profile_photo')) {
-            $fileProfile     = $request->file('profile_photo');
-            $fileNameProfile = time() . '_' . $fileProfile->getClientOriginalName();
-            $filePathProfile = $fileProfile->storeAs('profile-photos', $fileNameProfile, 'public');
+            $oldProfileMedia = $user->profilePhotoMedia;
+            $newMedia = $this->storeMediaFile($request->file('profile_photo'), 'profile-photos', $user->id, 'image');
+            $updateData['profile_photo'] = $newMedia->id;
 
-            if ($user->profilePhotoMedia) {
-                if (Storage::disk('public')->exists($user->profilePhotoMedia->file_path)) {
-                    Storage::disk('public')->delete($user->profilePhotoMedia->file_path);
-                }
-                $user->profilePhotoMedia->delete();
+            if ($oldProfileMedia) {
+                $this->deleteMedia($oldProfileMedia);
             }
-
-            $mediaProfile = Media::create([
-                'type'        => 'image',
-                'file_name'   => $fileProfile->getClientOriginalName(),
-                'file_path'   => $filePathProfile,
-                'file_size'   => $fileProfile->getSize(),
-                'mime_type'   => $fileProfile->getMimeType(),
-                'uploaded_by' => $user->id,
-            ]);
-
-            $profileMediaId = $mediaProfile->id;
         }
 
-        // 2. Proses unggah/replace berkas KTP baru jika ada
-        if ($request->hasFile('ktp')) {
-            $fileKtp     = $request->file('ktp');
-            $fileNameKtp = time() . '_ktp_' . $fileKtp->getClientOriginalName();
-            $filePathKtp = $fileKtp->storeAs('ktp', $fileNameKtp, 'public');
+        // 2. Dokumen KTP, KK, Ijazah (khusus Student)
+        if ($isStudent) {
+            $updateData['nik']                = $validated['nik'];
+            $updateData['family_card_number'] = $validated['family_card_number'];
+            $updateData['ijazah_number']      = $validated['ijazah_number'];
 
-            if ($user->ktpMedia) {
-                if (Storage::disk('public')->exists($user->ktpMedia->file_path)) {
-                    Storage::disk('public')->delete($user->ktpMedia->file_path);
+            $docMap = [
+                'ktp'    => ['column' => 'ktp_media_id', 'relation' => 'ktpMedia', 'folder' => 'ktp'],
+                'kk'     => ['column' => 'kk_media_id', 'relation' => 'kkMedia', 'folder' => 'kk'],
+                'ijazah' => ['column' => 'ijazah_media_id', 'relation' => 'ijazahMedia', 'folder' => 'ijazah'],
+            ];
+
+            foreach ($docMap as $input => $cfg) {
+                if ($request->hasFile($input)) {
+                    $oldMedia = $user->{$cfg['relation']};
+                    $newMedia = $this->storeMediaFile($request->file($input), $cfg['folder'], $user->id);
+                    $updateData[$cfg['column']] = $newMedia->id;
+
+                    if ($oldMedia) {
+                        $this->deleteMedia($oldMedia);
+                    }
                 }
-                $user->ktpMedia->delete();
             }
-
-            $mediaKtp = Media::create([
-                'type'        => str_contains($fileKtp->getMimeType(), 'pdf') ? 'document' : 'image',
-                'file_name'   => $fileKtp->getClientOriginalName(),
-                'file_path'   => $filePathKtp,
-                'file_size'   => $fileKtp->getSize(),
-                'mime_type'   => $fileKtp->getMimeType(),
-                'uploaded_by' => $user->id,
-            ]);
-
-            $ktpMediaId = $mediaKtp->id;
+        } else {
+            // Admin & Teacher: pastikan kolom KTP, KK, Ijazah bernilai null
+            $updateData['nik']                = null;
+            $updateData['family_card_number'] = null;
+            $updateData['ijazah_number']      = null;
         }
 
-        // 3. Proses unggah/replace berkas KK baru jika ada
-        if ($request->hasFile('kk')) {
-            $fileKk     = $request->file('kk');
-            $fileNameKk = time() . '_kk_' . $fileKk->getClientOriginalName();
-            $filePathKk = $fileKk->storeAs('kk', $fileNameKk, 'public');
+        $user->update($updateData);
 
-            if ($user->kkMedia) {
-                if (Storage::disk('public')->exists($user->kkMedia->file_path)) {
-                    Storage::disk('public')->delete($user->kkMedia->file_path);
+        // 3. Jika Teacher mengunggah sertifikat baru sekaligus di form update profil
+        if ($isTeacher && $request->has('teacher_certificates')) {
+            foreach ($request->input('teacher_certificates', []) as $index => $certData) {
+                $file = $request->file("teacher_certificates.{$index}.file");
+                if (!$file) {
+                    continue;
                 }
-                $user->kkMedia->delete();
+
+                $media = $this->storeMediaFile($file, 'teacher-certificates', $user->id);
+
+                $user->teacherCertificates()->create([
+                    'media_id'           => $media->id,
+                    'title'              => !empty($certData['title']) ? $certData['title'] : pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME),
+                    'certificate_number' => $certData['certificate_number'] ?? null,
+                    'issuer'             => $certData['issuer'] ?? null,
+                    'issued_at'          => $certData['issued_at'] ?? null,
+                ]);
             }
-
-            $mediaKk = Media::create([
-                'type'        => str_contains($fileKk->getMimeType(), 'pdf') ? 'document' : 'image',
-                'file_name'   => $fileKk->getClientOriginalName(),
-                'file_path'   => $filePathKk,
-                'file_size'   => $fileKk->getSize(),
-                'mime_type'   => $fileKk->getMimeType(),
-                'uploaded_by' => $user->id,
-            ]);
-
-            $kkMediaId = $mediaKk->id;
         }
-
-        // 4. Proses unggah/replace berkas Ijazah baru jika ada
-        if ($request->hasFile('ijazah')) {
-            $fileIjazah     = $request->file('ijazah');
-            $fileNameIjazah = time() . '_ijazah_' . $fileIjazah->getClientOriginalName();
-            $filePathIjazah = $fileIjazah->storeAs('ijazah', $fileNameIjazah, 'public');
-
-            if ($user->ijazahMedia) {
-                if (Storage::disk('public')->exists($user->ijazahMedia->file_path)) {
-                    Storage::disk('public')->delete($user->ijazahMedia->file_path);
-                }
-                $user->ijazahMedia->delete();
-            }
-
-            $mediaIjazah = Media::create([
-                'type'        => str_contains($fileIjazah->getMimeType(), 'pdf') ? 'document' : 'image',
-                'file_name'   => $fileIjazah->getClientOriginalName(),
-                'file_path'   => $filePathIjazah,
-                'file_size'   => $fileIjazah->getSize(),
-                'mime_type'   => $fileIjazah->getMimeType(),
-                'uploaded_by' => $user->id,
-            ]);
-
-            $ijazahMediaId = $mediaIjazah->id;
-        }
-
-        // 5. Update data user
-        $user->update([
-            'name'               => $validated['name'],
-            'email'              => $validated['email'],
-            'profile_photo'      => $profileMediaId,
-            'phone'              => $validated['phone'],
-            'nik'                => $validated['nik'],
-            'ktp_media_id'       => $ktpMediaId,
-            'family_card_number' => $validated['family_card_number'],
-            'kk_media_id'        => $kkMediaId,
-            'ijazah_number'      => $validated['ijazah_number'],
-            'ijazah_media_id'    => $ijazahMediaId,
-            'address'            => $validated['address'],
-            'institution'        => $validated['institution'],
-        ]);
 
         return redirect()->route('profile.edit')
             ->with('success', 'Informasi profil Anda berhasil diperbarui!');
+    }
+
+    /**
+     * [CRUD Teacher - CREATE] Tambah satu bukti sertifikat pengajar.
+     */
+    public function storeTeacherCertificate(Request $request)
+    {
+        $user = $request->user();
+        abort_if($user->role !== 'teacher', 403, 'Hanya pengajar yang dapat mengelola sertifikat pengajar.');
+
+        $validated = $request->validate([
+            'title'              => ['required', 'string', 'max:255'],
+            'certificate_number' => ['nullable', 'string', 'max:100'],
+            'issuer'             => ['nullable', 'string', 'max:255'],
+            'issued_at'          => ['nullable', 'date'],
+            'file'               => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+        ], [
+            'title.required' => 'Judul sertifikat wajib diisi.',
+            'file.required'  => 'Berkas sertifikat wajib diunggah.',
+            'file.mimes'     => 'Format berkas sertifikat harus PDF, JPG, JPEG, atau PNG.',
+            'file.max'       => 'Ukuran berkas sertifikat maksimal 5MB.',
+        ]);
+
+        $media = $this->storeMediaFile($request->file('file'), 'teacher-certificates', $user->id);
+
+        $user->teacherCertificates()->create([
+            'media_id'           => $media->id,
+            'title'              => $validated['title'],
+            'certificate_number' => $validated['certificate_number'] ?? null,
+            'issuer'             => $validated['issuer'] ?? null,
+            'issued_at'          => $validated['issued_at'] ?? null,
+        ]);
+
+        return redirect()->route('profile.edit')
+            ->with('success', 'Sertifikat pengajar berhasil ditambahkan!');
+    }
+
+    /**
+     * [CRUD Teacher - UPDATE] Perbarui data atau berkas sertifikat pengajar milik sendiri.
+     */
+    public function updateTeacherCertificate(Request $request, TeacherCertificate $certificate)
+    {
+        $user = $request->user();
+        abort_if($user->role !== 'teacher' || $certificate->user_id !== $user->id, 403);
+
+        $validated = $request->validate([
+            'title'              => ['required', 'string', 'max:255'],
+            'certificate_number' => ['nullable', 'string', 'max:100'],
+            'issuer'             => ['nullable', 'string', 'max:255'],
+            'issued_at'          => ['nullable', 'date'],
+            'file'               => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+        ], [
+            'title.required' => 'Judul sertifikat wajib diisi.',
+            'file.mimes'     => 'Format berkas sertifikat harus PDF, JPG, JPEG, atau PNG.',
+            'file.max'       => 'Ukuran berkas sertifikat maksimal 5MB.',
+        ]);
+
+        $updateData = [
+            'title'              => $validated['title'],
+            'certificate_number' => $validated['certificate_number'] ?? null,
+            'issuer'             => $validated['issuer'] ?? null,
+            'issued_at'          => $validated['issued_at'] ?? null,
+        ];
+
+        if ($request->hasFile('file')) {
+            $oldMedia = $certificate->media;
+            $newMedia = $this->storeMediaFile($request->file('file'), 'teacher-certificates', $user->id);
+            $updateData['media_id'] = $newMedia->id;
+
+            $certificate->update($updateData);
+
+            if ($oldMedia) {
+                $this->deleteMedia($oldMedia);
+            }
+        } else {
+            $certificate->update($updateData);
+        }
+
+        return redirect()->route('profile.edit')
+            ->with('success', 'Sertifikat pengajar berhasil diperbarui!');
+    }
+
+    /**
+     * [CRUD Teacher - DELETE] Hapus sertifikat pengajar milik sendiri beserta file fisik & record media.
+     */
+    public function destroyTeacherCertificate(Request $request, TeacherCertificate $certificate)
+    {
+        $user = $request->user();
+        abort_if($user->role !== 'teacher' || $certificate->user_id !== $user->id, 403);
+
+        $media = $certificate->media;
+        $certificate->delete();
+
+        if ($media) {
+            $this->deleteMedia($media);
+        }
+
+        return redirect()->route('profile.edit')
+            ->with('success', 'Sertifikat pengajar berhasil dihapus!');
     }
 
     /**
@@ -233,20 +321,38 @@ class ProfileController extends Controller
 
         if ($user->profile_photo) {
             $media = Media::find($user->profile_photo);
+            $user->update(['profile_photo' => null]);
 
             if ($media) {
-                if (Storage::disk('public')->exists($media->file_path)) {
-                    Storage::disk('public')->delete($media->file_path);
-                }
-                $media->delete();
+                $this->deleteMedia($media);
             }
-
-            $user->update([
-                'profile_photo' => null,
-            ]);
         }
 
         return redirect()->route('profile.edit')
             ->with('success', 'Foto profil berhasil dihapus!');
+    }
+
+    private function storeMediaFile(UploadedFile $file, string $folder, int $uploadedBy, ?string $forcedType = null): Media
+    {
+        $path = $file->store($folder, 'public');
+        $type = $forcedType ?? (str_contains($file->getMimeType() ?? '', 'pdf') ? 'document' : 'image');
+
+        return Media::create([
+            'type'        => $type,
+            'file_name'   => $file->getClientOriginalName(),
+            'file_path'   => $path,
+            'file_size'   => $file->getSize(),
+            'mime_type'   => $file->getMimeType(),
+            'uploaded_by' => $uploadedBy,
+        ]);
+    }
+
+    private function deleteMedia(Media $media): void
+    {
+        if ($media->file_path && Storage::disk('public')->exists($media->file_path)) {
+            Storage::disk('public')->delete($media->file_path);
+        }
+
+        $media->delete();
     }
 }

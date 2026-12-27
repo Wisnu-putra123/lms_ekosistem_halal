@@ -109,7 +109,7 @@
 
                     <div>
                         <label for="role" class="block text-xs font-bold text-[#123F35] mb-1">Role / Hak Akses Pengguna <span class="text-red-500">*</span></label>
-                        <select id="role" name="role" required
+                        <select id="role" name="role" required onchange="toggleRoleSpecificSections()"
                                 class="w-full px-3.5 py-2.5 bg-slate-50/60 border border-slate-300 rounded-xl text-xs sm:text-sm font-semibold text-[#123F35] focus:outline-none focus:ring-2 focus:ring-[#28745B] focus:bg-white transition cursor-pointer">
                             <option value="student" {{ old('role', $user->role) === 'student' ? 'selected' : '' }}>Student (Peserta)</option>
                             <option value="teacher" {{ old('role', $user->role) === 'teacher' ? 'selected' : '' }}>Teacher (Pengajar)</option>
@@ -191,142 +191,298 @@
                     </div>
                 </div>
 
-                <!-- Grid NIK KTP & Berkas KTP -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
-                    <div>
-                        <label for="nik" class="block text-xs font-bold text-[#123F35] mb-1">Nomor NIK KTP <span class="text-red-500">*</span></label>
-                        <div class="relative">
-                            <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3 3 0 00-3 3h6a3 3 0 00-3-3z"></path>
-                                </svg>
-                            </span>
-                            <input type="text" id="nik" name="nik" value="{{ old('nik', $user->nik) }}" maxlength="16" required
-                                   class="w-full pl-9 pr-4 py-2.5 bg-slate-50/60 border border-slate-300 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#28745B] focus:bg-white transition">
+                <!-- KHUSUS STUDENT: KTP, KK, dan Ijazah Terakhir -->
+                <div id="student-documents-section" class="space-y-5 pt-2 border-t border-slate-100">
+                    <!-- Grid NIK KTP & Berkas KTP -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label for="nik" class="block text-xs font-bold text-[#123F35] mb-1">Nomor NIK KTP <span class="text-red-500">*</span></label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3 3 0 00-3 3h6a3 3 0 00-3-3z"></path>
+                                    </svg>
+                                </span>
+                                <input type="text" id="nik" name="nik" value="{{ old('nik', $user->nik) }}" maxlength="16" required
+                                       class="w-full pl-9 pr-4 py-2.5 bg-slate-50/60 border border-slate-300 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#28745B] focus:bg-white transition">
+                            </div>
+                            @error('nik')
+                                <p class="text-xs text-red-600 mt-1 font-semibold">{{ $message }}</p>
+                            @enderror
                         </div>
-                        @error('nik')
-                            <p class="text-xs text-red-600 mt-1 font-semibold">{{ $message }}</p>
-                        @enderror
-                    </div>
 
-                    <div>
-                        <label for="ktp" class="block text-xs font-bold text-[#123F35] mb-1">Perbarui Berkas KTP</label>
-                        <input type="file" id="ktp" name="ktp" accept=".pdf,.jpg,.jpeg,.png,image/jpeg,image/png,application/pdf"
-                               class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-[#123F35] file:text-white hover:file:bg-[#28745B] border border-slate-300 rounded-xl bg-slate-50/60 focus:outline-none cursor-pointer transition">
-                        @error('ktp')
-                            <p class="text-xs text-red-600 mt-1 font-semibold">{{ $message }}</p>
-                        @enderror
-                    </div>
-                </div>
-
-                <!-- Grid Nomor KK & Berkas KK -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                        <label for="family_card_number" class="block text-xs font-bold text-[#123F35] mb-1">Nomor Kartu Keluarga (KK) <span class="text-red-500">*</span></label>
-                        <div class="relative">
-                            <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
-                                </svg>
-                            </span>
-                            <input type="text" id="family_card_number" name="family_card_number" value="{{ old('family_card_number', $user->family_card_number) }}" maxlength="16" required
-                                   class="w-full pl-9 pr-4 py-2.5 bg-slate-50/60 border border-slate-300 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#28745B] focus:bg-white transition">
+                        <div>
+                            <label for="ktp" class="block text-xs font-bold text-[#123F35] mb-1">Perbarui Berkas KTP</label>
+                            <input type="file" id="ktp" name="ktp" accept=".pdf,.jpg,.jpeg,.png,image/jpeg,image/png,application/pdf"
+                                   class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-[#123F35] file:text-white hover:file:bg-[#28745B] border border-slate-300 rounded-xl bg-slate-50/60 focus:outline-none cursor-pointer transition">
+                            @error('ktp')
+                                <p class="text-xs text-red-600 mt-1 font-semibold">{{ $message }}</p>
+                            @enderror
                         </div>
-                        @error('family_card_number')
-                            <p class="text-xs text-red-600 mt-1 font-semibold">{{ $message }}</p>
-                        @enderror
                     </div>
 
-                    <div>
-                        <label for="kk" class="block text-xs font-bold text-[#123F35] mb-1">Perbarui Berkas KK</label>
-                        <input type="file" id="kk" name="kk" accept=".pdf,.jpg,.jpeg,.png,image/jpeg,image/png,application/pdf"
-                               class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-[#123F35] file:text-white hover:file:bg-[#28745B] border border-slate-300 rounded-xl bg-slate-50/60 focus:outline-none cursor-pointer transition">
-                        @error('kk')
-                            <p class="text-xs text-red-600 mt-1 font-semibold">{{ $message }}</p>
-                        @enderror
-                    </div>
-                </div>
-
-                <!-- Grid Nomor Ijazah & Berkas Ijazah -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                        <label for="ijazah_number" class="block text-xs font-bold text-[#123F35] mb-1">Nomor Ijazah Terakhir <span class="text-red-500">*</span></label>
-                        <div class="relative">
-                            <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 14l9-5-9-5-9 5 9 5z"></path>
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z"></path>
-                                </svg>
-                            </span>
-                            <input type="text" id="ijazah_number" name="ijazah_number" value="{{ old('ijazah_number', $user->ijazah_number) }}" maxlength="100" required
-                                   class="w-full pl-9 pr-4 py-2.5 bg-slate-50/60 border border-slate-300 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#28745B] focus:bg-white transition">
+                    <!-- Grid Nomor KK & Berkas KK -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label for="family_card_number" class="block text-xs font-bold text-[#123F35] mb-1">Nomor Kartu Keluarga (KK) <span class="text-red-500">*</span></label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                                    </svg>
+                                </span>
+                                <input type="text" id="family_card_number" name="family_card_number" value="{{ old('family_card_number', $user->family_card_number) }}" maxlength="16" required
+                                       class="w-full pl-9 pr-4 py-2.5 bg-slate-50/60 border border-slate-300 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#28745B] focus:bg-white transition">
+                            </div>
+                            @error('family_card_number')
+                                <p class="text-xs text-red-600 mt-1 font-semibold">{{ $message }}</p>
+                            @enderror
                         </div>
-                        @error('ijazah_number')
-                            <p class="text-xs text-red-600 mt-1 font-semibold">{{ $message }}</p>
-                        @enderror
+
+                        <div>
+                            <label for="kk" class="block text-xs font-bold text-[#123F35] mb-1">Perbarui Berkas KK</label>
+                            <input type="file" id="kk" name="kk" accept=".pdf,.jpg,.jpeg,.png,image/jpeg,image/png,application/pdf"
+                                   class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-[#123F35] file:text-white hover:file:bg-[#28745B] border border-slate-300 rounded-xl bg-slate-50/60 focus:outline-none cursor-pointer transition">
+                            @error('kk')
+                                <p class="text-xs text-red-600 mt-1 font-semibold">{{ $message }}</p>
+                            @enderror
+                        </div>
                     </div>
 
-                    <div>
-                        <label for="ijazah" class="block text-xs font-bold text-[#123F35] mb-1">Perbarui Berkas Ijazah</label>
-                        <input type="file" id="ijazah" name="ijazah" accept=".pdf,.jpg,.jpeg,.png,image/jpeg,image/png,application/pdf"
-                               class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-[#123F35] file:text-white hover:file:bg-[#28745B] border border-slate-300 rounded-xl bg-slate-50/60 focus:outline-none cursor-pointer transition">
-                        @error('ijazah')
-                            <p class="text-xs text-red-600 mt-1 font-semibold">{{ $message }}</p>
-                        @enderror
+                    <!-- Grid Nomor Ijazah & Berkas Ijazah -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label for="ijazah_number" class="block text-xs font-bold text-[#123F35] mb-1">Nomor Ijazah Terakhir <span class="text-red-500">*</span></label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 14l9-5-9-5-9 5 9 5z"></path>
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z"></path>
+                                    </svg>
+                                </span>
+                                <input type="text" id="ijazah_number" name="ijazah_number" value="{{ old('ijazah_number', $user->ijazah_number) }}" maxlength="100" required
+                                       class="w-full pl-9 pr-4 py-2.5 bg-slate-50/60 border border-slate-300 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#28745B] focus:bg-white transition">
+                            </div>
+                            @error('ijazah_number')
+                                <p class="text-xs text-red-600 mt-1 font-semibold">{{ $message }}</p>
+                            @enderror
+                        </div>
+
+                        <div>
+                            <label for="ijazah" class="block text-xs font-bold text-[#123F35] mb-1">Perbarui Berkas Ijazah</label>
+                            <input type="file" id="ijazah" name="ijazah" accept=".pdf,.jpg,.jpeg,.png,image/jpeg,image/png,application/pdf"
+                                   class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-[#123F35] file:text-white hover:file:bg-[#28745B] border border-slate-300 rounded-xl bg-slate-50/60 focus:outline-none cursor-pointer transition">
+                            @error('ijazah')
+                                <p class="text-xs text-red-600 mt-1 font-semibold">{{ $message }}</p>
+                            @enderror
+                        </div>
                     </div>
-                </div>
 
-                <!-- Panel Pratinjau Dokumen Tersimpan (KTP, KK, dan Ijazah) -->
-                <div class="p-4 bg-[#F7F5EE]/80 rounded-2xl border border-[#28745B]/20 space-y-3">
-                    <div class="text-xs font-bold text-[#123F35] flex items-center gap-1.5">
-                        <svg class="w-4 h-4 text-[#28745B]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
-                        </svg>
-                        <span>Dokumen Persyaratan Tersimpan</span>
-                    </div>
+                    <!-- Panel Pratinjau Dokumen Tersimpan (KTP, KK, dan Ijazah) -->
+                    <div class="p-4 bg-[#F7F5EE]/80 rounded-2xl border border-[#28745B]/20 space-y-3">
+                        <div class="text-xs font-bold text-[#123F35] flex items-center gap-1.5">
+                            <svg class="w-4 h-4 text-[#28745B]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                            </svg>
+                            <span>Dokumen Persyaratan Tersimpan</span>
+                        </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                        @php
-                            $documents = [
-                                ['label' => 'Berkas KTP', 'media' => $user->ktpMedia, 'url' => $user->ktp_photo_url],
-                                ['label' => 'Berkas Kartu Keluarga (KK)', 'media' => $user->kkMedia, 'url' => $user->kk_photo_url],
-                                ['label' => 'Berkas Ijazah', 'media' => $user->ijazahMedia, 'url' => $user->ijazah_url],
-                            ];
-                        @endphp
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                            @php
+                                $documents = [
+                                    ['label' => 'Berkas KTP', 'media' => $user->ktpMedia, 'url' => $user->ktp_photo_url],
+                                    ['label' => 'Berkas Kartu Keluarga (KK)', 'media' => $user->kkMedia, 'url' => $user->kk_photo_url],
+                                    ['label' => 'Berkas Ijazah', 'media' => $user->ijazahMedia, 'url' => $user->ijazah_url],
+                                ];
+                            @endphp
 
-                        @foreach($documents as $doc)
-                            <div class="bg-white p-3 rounded-xl border border-slate-200 flex flex-col justify-between gap-2.5">
-                                <div>
-                                    <span class="font-bold text-[#123F35] block">{{ $doc['label'] }}</span>
+                            @foreach($documents as $doc)
+                                <div class="bg-white p-3 rounded-xl border border-slate-200 flex flex-col justify-between gap-2.5">
+                                    <div>
+                                        <span class="font-bold text-[#123F35] block">{{ $doc['label'] }}</span>
+                                        @if($doc['media'] && $doc['url'])
+                                            <span class="text-[10px] text-slate-400 truncate block mt-0.5" title="{{ $doc['media']->file_name }}">
+                                                {{ $doc['media']->file_name }}
+                                            </span>
+                                        @else
+                                            <span class="text-[10px] text-amber-600 font-semibold block mt-0.5">Belum diunggah</span>
+                                        @endif
+                                    </div>
+
                                     @if($doc['media'] && $doc['url'])
-                                        <span class="text-[10px] text-slate-400 truncate block mt-0.5" title="{{ $doc['media']->file_name }}">
-                                            {{ $doc['media']->file_name }}
-                                        </span>
-                                    @else
-                                        <span class="text-[10px] text-amber-600 font-semibold block mt-0.5">Belum diunggah</span>
+                                        @if($doc['media']->type === 'image')
+                                            <a href="{{ $doc['url'] }}" target="_blank" class="block group relative h-20 rounded-lg overflow-hidden border border-slate-200 bg-slate-100">
+                                                <img src="{{ $doc['url'] }}" alt="{{ $doc['label'] }}" class="w-full h-full object-cover group-hover:scale-105 transition">
+                                                <span class="absolute bottom-1 right-1 bg-[#123F35]/90 text-white text-[9px] font-bold px-2 py-0.5 rounded">
+                                                    Lihat Penuh &nearr;
+                                                </span>
+                                            </a>
+                                        @else
+                                            <a href="{{ $doc['url'] }}" target="_blank"
+                                               class="inline-flex items-center justify-center space-x-1.5 w-full py-2 px-3 bg-[#28745B]/10 hover:bg-[#28745B] text-[#123F35] hover:text-white font-bold text-[11px] rounded-lg transition">
+                                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path>
+                                                </svg>
+                                                <span>Buka PDF di Tab Baru</span>
+                                            </a>
+                                        @endif
                                     @endif
                                 </div>
+                            @endforeach
+                        </div>
+                    </div>
+                </div>
 
-                                @if($doc['media'] && $doc['url'])
-                                    @if($doc['media']->type === 'image')
-                                        <a href="{{ $doc['url'] }}" target="_blank" class="block group relative h-20 rounded-lg overflow-hidden border border-slate-200 bg-slate-100">
-                                            <img src="{{ $doc['url'] }}" alt="{{ $doc['label'] }}" class="w-full h-full object-cover group-hover:scale-105 transition">
-                                            <span class="absolute bottom-1 right-1 bg-[#123F35]/90 text-white text-[9px] font-bold px-2 py-0.5 rounded">
-                                                Lihat Penuh &nearr;
-                                            </span>
-                                        </a>
-                                    @else
-                                        <a href="{{ $doc['url'] }}" target="_blank"
-                                           class="inline-flex items-center justify-center space-x-1.5 w-full py-2 px-3 bg-[#28745B]/10 hover:bg-[#28745B] text-[#123F35] hover:text-white font-bold text-[11px] rounded-lg transition">
-                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path>
-                                            </svg>
-                                            <span>Buka PDF di Tab Baru</span>
-                                        </a>
-                                    @endif
-                                @endif
+                <!-- KHUSUS TEACHER: CRUD Bukti Sertifikat Pengajar -->
+                <div id="teacher-certificates-section" class="hidden space-y-5 pt-3 border-t border-slate-100">
+                    <!-- Daftar Sertifikat Tersimpan (READ, UPDATE, DELETE) -->
+                    <div class="p-4 bg-[#F7F5EE]/80 rounded-2xl border border-[#28745B]/20 space-y-3">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div class="text-xs font-bold text-[#123F35] flex items-center gap-1.5">
+                                <svg class="w-4 h-4 text-[#28745B]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                </svg>
+                                <span>Sertifikat Pengajar Tersimpan</span>
                             </div>
-                        @endforeach
+                            <span class="text-[10px] text-slate-500">Perubahan atau penghapusan akan diterapkan saat menekan <strong>Simpan Perubahan Informasi Pengguna</strong>.</span>
+                        </div>
+
+                        @if($user->teacherCertificates && $user->teacherCertificates->isNotEmpty())
+                            <div class="space-y-3">
+                                @foreach($user->teacherCertificates as $cert)
+                                    <div class="existing-cert-card bg-white p-4 rounded-xl border border-slate-200 space-y-3 transition" data-cert-id="{{ $cert->id }}">
+                                        <!-- Mode Ringkasan (Read) -->
+                                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                            <div class="space-y-0.5">
+                                                <span class="font-bold text-[#123F35] text-xs block">{{ $cert->title }}</span>
+                                                <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-500">
+                                                    @if($cert->certificate_number)
+                                                        <span>No: {{ $cert->certificate_number }}</span>
+                                                    @endif
+                                                    @if($cert->issuer)
+                                                        <span>Penerbit: {{ $cert->issuer }}</span>
+                                                    @endif
+                                                    @if($cert->issued_at)
+                                                        <span>Terbit: {{ \Carbon\Carbon::parse($cert->issued_at)->format('d M Y') }}</span>
+                                                    @endif
+                                                </div>
+                                            </div>
+
+                                            <div class="flex flex-wrap items-center gap-2">
+                                                @if($cert->media && $cert->file_url)
+                                                    <a href="{{ $cert->file_url }}" target="_blank"
+                                                       class="inline-flex items-center px-3 py-1.5 bg-[#28745B]/10 hover:bg-[#28745B] text-[#123F35] hover:text-white font-bold text-[11px] rounded-lg transition">
+                                                        Lihat Berkas &nearr;
+                                                    </a>
+                                                @endif
+
+                                                <button type="button" onclick="toggleEditExistingCert({{ $cert->id }})"
+                                                        class="inline-flex items-center px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-[11px] rounded-lg transition cursor-pointer">
+                                                    Edit
+                                                </button>
+
+                                                <label class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold text-[11px] rounded-lg transition cursor-pointer select-none">
+                                                    <input type="checkbox" name="delete_teacher_certificates[]" value="{{ $cert->id }}"
+                                                           onchange="toggleMarkDeleteCert(this, {{ $cert->id }})"
+                                                           class="rounded border-red-300 text-red-600 focus:ring-red-500">
+                                                    <span>Hapus</span>
+                                                </label>
+                                            </div>
+                                        </div>
+
+                                        <!-- Mode Form Edit Inline (Update) -->
+                                        <div id="edit-cert-fields-{{ $cert->id }}" class="hidden pt-3 border-t border-slate-100 space-y-3">
+                                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                                <div>
+                                                    <label class="block text-[11px] font-bold text-[#123F35] mb-1">Judul / Nama Sertifikat</label>
+                                                    <input type="text" name="existing_teacher_certificates[{{ $cert->id }}][title]"
+                                                           value="{{ old('existing_teacher_certificates.' . $cert->id . '.title', $cert->title) }}"
+                                                           class="w-full px-3 py-2 bg-slate-50/60 border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#28745B] focus:bg-white">
+                                                </div>
+                                                <div>
+                                                    <label class="block text-[11px] font-bold text-[#123F35] mb-1">Nomor Sertifikat (Opsional)</label>
+                                                    <input type="text" name="existing_teacher_certificates[{{ $cert->id }}][certificate_number]"
+                                                           value="{{ old('existing_teacher_certificates.' . $cert->id . '.certificate_number', $cert->certificate_number) }}"
+                                                           class="w-full px-3 py-2 bg-slate-50/60 border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#28745B] focus:bg-white">
+                                                </div>
+                                                <div>
+                                                    <label class="block text-[11px] font-bold text-[#123F35] mb-1">Lembaga Penerbit (Opsional)</label>
+                                                    <input type="text" name="existing_teacher_certificates[{{ $cert->id }}][issuer]"
+                                                           value="{{ old('existing_teacher_certificates.' . $cert->id . '.issuer', $cert->issuer) }}"
+                                                           class="w-full px-3 py-2 bg-slate-50/60 border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#28745B] focus:bg-white">
+                                                </div>
+                                                <div>
+                                                    <label class="block text-[11px] font-bold text-[#123F35] mb-1">Tanggal Terbit (Opsional)</label>
+                                                    <input type="date" name="existing_teacher_certificates[{{ $cert->id }}][issued_at]"
+                                                           value="{{ old('existing_teacher_certificates.' . $cert->id . '.issued_at', $cert->issued_at ? \Carbon\Carbon::parse($cert->issued_at)->format('Y-m-d') : '') }}"
+                                                           class="w-full px-3 py-2 bg-slate-50/60 border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#28745B] focus:bg-white">
+                                                </div>
+                                            </div>
+                                            <div>
+                                                <label class="block text-[11px] font-bold text-[#123F35] mb-1">Ganti Berkas Sertifikat (Opsional)</label>
+                                                <input type="file" name="existing_teacher_certificates[{{ $cert->id }}][file]" accept=".pdf,.jpg,.jpeg,.png,image/jpeg,image/png,application/pdf"
+                                                       class="w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#123F35] file:text-white hover:file:bg-[#28745B] border border-slate-300 rounded-xl bg-slate-50/60 focus:outline-none cursor-pointer transition">
+                                                <p class="text-[10px] text-slate-400 mt-1">Kosongkan jika tidak ingin mengganti berkas saat ini.</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+                        @else
+                            <p class="text-[11px] text-slate-500">Belum ada bukti sertifikat pengajar yang tersimpan.</p>
+                        @endif
+                    </div>
+
+                    <!-- Tambah Sertifikat Baru (CREATE) -->
+                    <div class="space-y-3">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div>
+                                <h4 class="text-xs sm:text-sm font-bold text-[#123F35]">Tambah Bukti Sertifikat Pengajar Baru</h4>
+                                <p class="text-[11px] text-slate-500">Tambahkan satu atau lebih bukti sertifikat baru (PDF, JPG, JPEG, PNG. Maks 5MB per file).</p>
+                            </div>
+                            <button type="button" onclick="addCertificateRow()"
+                                    class="inline-flex items-center justify-center px-3.5 py-2 rounded-xl bg-[#28745B]/10 hover:bg-[#28745B] text-[#123F35] hover:text-white text-xs font-bold transition cursor-pointer">
+                                + Tambah Sertifikat Baru
+                            </button>
+                        </div>
+
+                        <div id="certificates-container" class="space-y-3">
+                            <div class="certificate-row p-4 bg-[#F7F5EE]/80 rounded-2xl border border-[#28745B]/25 space-y-3">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-[11px] font-bold text-[#123F35]">Sertifikat Baru #1</span>
+                                    <button type="button" onclick="removeCertificateRow(this)" class="text-[11px] font-bold text-red-600 hover:text-red-800 cursor-pointer hidden btn-remove-cert">
+                                        Hapus Baris
+                                    </button>
+                                </div>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-[11px] font-bold text-[#123F35] mb-1">Judul / Nama Sertifikat</label>
+                                        <input type="text" name="teacher_certificates[0][title]" placeholder="Contoh: Sertifikat Penyelia Halal"
+                                               class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#28745B]">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11px] font-bold text-[#123F35] mb-1">Nomor Sertifikat (Opsional)</label>
+                                        <input type="text" name="teacher_certificates[0][certificate_number]" placeholder="Contoh: CERT-2026-001"
+                                               class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#28745B]">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11px] font-bold text-[#123F35] mb-1">Lembaga Penerbit (Opsional)</label>
+                                        <input type="text" name="teacher_certificates[0][issuer]" placeholder="Contoh: BPJPH / BNSP"
+                                               class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#28745B]">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11px] font-bold text-[#123F35] mb-1">Tanggal Terbit (Opsional)</label>
+                                        <input type="date" name="teacher_certificates[0][issued_at]"
+                                               class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#28745B]">
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold text-[#123F35] mb-1">Berkas Sertifikat</label>
+                                    <input type="file" name="teacher_certificates[0][file]" accept=".pdf,.jpg,.jpeg,.png,image/jpeg,image/png,application/pdf"
+                                           class="w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#123F35] file:text-white hover:file:bg-[#28745B] border border-slate-300 rounded-xl bg-white focus:outline-none cursor-pointer transition">
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -437,6 +593,8 @@
 </div>
 
 <script>
+    let certIndex = 1;
+
     function toggleAdminUserPassword(inputId, btn) {
         const input = document.getElementById(inputId);
         const eyeOpen = btn.querySelector('.eye-open');
@@ -452,5 +610,135 @@
             eyeClosed.classList.add('hidden');
         }
     }
+
+    function setSectionInputsDisabled(sectionEl, isDisabled) {
+        if (!sectionEl) return;
+        sectionEl.querySelectorAll('input, select, textarea').forEach(el => {
+            el.disabled = isDisabled;
+            if (isDisabled) {
+                el.removeAttribute('required');
+            }
+        });
+    }
+
+    function toggleRoleSpecificSections() {
+        const role = document.getElementById('role').value;
+        const studentSection = document.getElementById('student-documents-section');
+        const teacherSection = document.getElementById('teacher-certificates-section');
+
+        if (role === 'student') {
+            studentSection.classList.remove('hidden');
+            setSectionInputsDisabled(studentSection, false);
+            ['nik', 'family_card_number', 'ijazah_number'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.setAttribute('required', 'required');
+            });
+
+            teacherSection.classList.add('hidden');
+            setSectionInputsDisabled(teacherSection, true);
+        } else if (role === 'teacher') {
+            studentSection.classList.add('hidden');
+            setSectionInputsDisabled(studentSection, true);
+
+            teacherSection.classList.remove('hidden');
+            setSectionInputsDisabled(teacherSection, false);
+        } else {
+            studentSection.classList.add('hidden');
+            setSectionInputsDisabled(studentSection, true);
+
+            teacherSection.classList.add('hidden');
+            setSectionInputsDisabled(teacherSection, true);
+        }
+    }
+
+    function toggleEditExistingCert(certId) {
+        const fields = document.getElementById(`edit-cert-fields-${certId}`);
+        if (fields) {
+            fields.classList.toggle('hidden');
+        }
+    }
+
+    function toggleMarkDeleteCert(checkbox, certId) {
+        const card = checkbox.closest('.existing-cert-card');
+        if (!card) return;
+        if (checkbox.checked) {
+            card.classList.add('opacity-60', 'border-red-300', 'bg-red-50/40');
+            card.classList.remove('bg-white', 'border-slate-200');
+            const editFields = document.getElementById(`edit-cert-fields-${certId}`);
+            if (editFields) editFields.classList.add('hidden');
+        } else {
+            card.classList.remove('opacity-60', 'border-red-300', 'bg-red-50/40');
+            card.classList.add('bg-white', 'border-slate-200');
+        }
+    }
+
+    function addCertificateRow() {
+        const container = document.getElementById('certificates-container');
+        const idx = certIndex++;
+        const row = document.createElement('div');
+        row.className = 'certificate-row p-4 bg-[#F7F5EE]/80 rounded-2xl border border-[#28745B]/25 space-y-3';
+        row.innerHTML = `
+            <div class="flex items-center justify-between">
+                <span class="text-[11px] font-bold text-[#123F35] cert-number-label">Sertifikat Baru</span>
+                <button type="button" onclick="removeCertificateRow(this)" class="text-[11px] font-bold text-red-600 hover:text-red-800 cursor-pointer btn-remove-cert">
+                    Hapus Baris
+                </button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-[11px] font-bold text-[#123F35] mb-1">Judul / Nama Sertifikat</label>
+                    <input type="text" name="teacher_certificates[${idx}][title]" placeholder="Contoh: Sertifikat Penyelia Halal"
+                           class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#28745B]">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-[#123F35] mb-1">Nomor Sertifikat (Opsional)</label>
+                    <input type="text" name="teacher_certificates[${idx}][certificate_number]" placeholder="Contoh: CERT-2026-001"
+                           class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#28745B]">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-[#123F35] mb-1">Lembaga Penerbit (Opsional)</label>
+                    <input type="text" name="teacher_certificates[${idx}][issuer]" placeholder="Contoh: BPJPH / BNSP"
+                           class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#28745B]">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-[#123F35] mb-1">Tanggal Terbit (Opsional)</label>
+                    <input type="date" name="teacher_certificates[${idx}][issued_at]"
+                           class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#28745B]">
+                </div>
+            </div>
+            <div>
+                <label class="block text-[11px] font-bold text-[#123F35] mb-1">Berkas Sertifikat</label>
+                <input type="file" name="teacher_certificates[${idx}][file]" accept=".pdf,.jpg,.jpeg,.png,image/jpeg,image/png,application/pdf"
+                       class="w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#123F35] file:text-white hover:file:bg-[#28745B] border border-slate-300 rounded-xl bg-white focus:outline-none cursor-pointer transition">
+            </div>
+        `;
+        container.appendChild(row);
+        updateCertificateRowLabels();
+    }
+
+    function removeCertificateRow(btn) {
+        const row = btn.closest('.certificate-row');
+        if (row) {
+            row.remove();
+            updateCertificateRowLabels();
+        }
+    }
+
+    function updateCertificateRowLabels() {
+        const rows = document.querySelectorAll('#certificates-container .certificate-row');
+        rows.forEach((row, index) => {
+            const label = row.querySelector('span');
+            if (label) label.textContent = `Sertifikat Baru #${index + 1}`;
+            const removeBtn = row.querySelector('.btn-remove-cert');
+            if (removeBtn) {
+                removeBtn.classList.toggle('hidden', rows.length === 1);
+            }
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        toggleRoleSpecificSections();
+        updateCertificateRowLabels();
+    });
 </script>
 @endsection
