@@ -67,6 +67,46 @@
                 @enderror
             </div>
 
+            <!-- Biaya / Harga Pelatihan -->
+            <div x-data="{ isPaid: {{ old('is_paid', ($course->is_paid || ($course->price ?? 0) > 0) ? 1 : 0) ? 'true' : 'false' }} }" class="p-4 bg-[#F7F5EE] rounded-2xl border border-slate-300 space-y-3">
+                <input type="hidden" name="is_paid" :value="isPaid ? 1 : 0">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <label class="block text-xs font-bold text-[#123F35]">Skema Biaya Pelatihan</label>
+                        <p class="text-[11px] text-slate-500">Pilih apakah kursus ini gratis atau berbayar (memerlukan verifikasi pembayaran).</p>
+                    </div>
+                    <div class="inline-flex rounded-xl bg-white p-1 border border-slate-300 self-start sm:self-auto">
+                        <button type="button"
+                                @click="isPaid = false; $refs.priceInput.value = 0"
+                                :class="!isPaid ? 'bg-[#28745B] text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-100'"
+                                class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer">
+                            Gratis
+                        </button>
+                        <button type="button"
+                                @click="isPaid = true"
+                                :class="isPaid ? 'bg-[#28745B] text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-100'"
+                                class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer">
+                            Berbayar
+                        </button>
+                    </div>
+                </div>
+
+                <div x-show="isPaid" x-cloak class="pt-1">
+                    <label for="price" class="block text-xs font-bold text-[#123F35] mb-1">Harga Pelatihan (Rp) <span class="text-red-500">*</span></label>
+                    <div class="relative">
+                        <span class="absolute left-3.5 top-2.5 text-sm font-bold text-slate-500">Rp</span>
+                        <input type="number" id="price" name="price" x-ref="priceInput" min="0" step="1000"
+                               value="{{ old('price', $course->price ?? 0) }}"
+                               placeholder="Contoh: 250000"
+                               class="w-full pl-10 pr-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-bold text-[#123F35] focus:outline-none focus:ring-2 focus:ring-[#28745B] transition">
+                    </div>
+                    <p class="text-[11px] text-slate-500 mt-1">Masukkan 0 jika pelatihan gratis.</p>
+                </div>
+                @error('price')
+                    <p class="text-xs text-red-600 mt-1 font-medium">{{ $message }}</p>
+                @enderror
+            </div>
+
             <!-- Upload & Hapus Thumbnail Gambar -->
             <div x-data="{ removeThumbnail: false }">
                 <label for="thumbnail" class="block text-xs font-bold text-[#123F35] mb-1">Gambar Thumbnail Kursus <span class="text-slate-400 font-normal">(Opsional)</span></label>
@@ -98,8 +138,7 @@
 
                 <input type="file" id="thumbnail" name="thumbnail" accept="image/jpeg,image/png,image/jpg,image/webp"
                        @change="if ($event.target.files.length > 0) removeThumbnail = false"
-                                              class="w-full text-xs text-slate-500 file:mr-4 file:py-2 py-1 px-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-[#28745B]/15 file:text-[#123F35] hover:file:bg-[#28745B]/25 bg-[#F7F5EE]/60 border border-slate-300 rounded-xl cursor-pointer">
-                       <!-- class="w-full text-xs text-slate-500 file:mr-4 file:py-2 py-1 px-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-[#28745B] file:text-white hover:file:bg-[#123F35] bg-[#F7F5EE]/60 border border-slate-300 rounded-xl cursor-pointer"> -->
+                       class="w-full text-xs text-slate-500 file:mr-4 file:py-2 py-1 px-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-[#28745B]/15 file:text-[#123F35] hover:file:bg-[#28745B]/25 bg-[#F7F5EE]/60 border border-slate-300 rounded-xl cursor-pointer">
                 <p class="text-[11px] text-slate-400 mt-1">Biarkan kosong jika tidak ingin mengubah thumbnail, atau klik "Hapus Thumbnail" untuk menghapus gambar yang ada.</p>
                 @error('thumbnail')
                     <p class="text-xs text-red-600 mt-1 font-medium">{{ $message }}</p>

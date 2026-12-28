@@ -19,9 +19,28 @@ class Course extends Model
         'thumbnail_media_id',
         'certificate_bg_media_id',
         'enrollment_key',
+        'is_paid',
+        'price',
         'status',
         'created_by',
     ];
+
+    protected $casts = [
+        'is_paid' => 'boolean',
+        'price' => 'decimal:2',
+    ];
+
+    /**
+     * Helper untuk menampilkan harga dalam format Rupiah atau "Gratis"
+     */
+    public function getFormattedPriceAttribute(): string
+    {
+        if (!$this->is_paid || (float) $this->price <= 0) {
+            return 'Gratis';
+        }
+
+        return 'Rp ' . number_format((float) $this->price, 0, ',', '.');
+    }
 
     /**
      * Helper untuk label kategori manusiawi

@@ -111,6 +111,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/enrollments/bulk-access', [AdminEnrollmentController::class, 'bulkAccess'])->name('enrollments.bulkAccess');
         Route::get('/enrollments/{enrollment}', [AdminEnrollmentController::class, 'show'])->name('enrollments.show');
         Route::put('/enrollments/{enrollment}', [AdminEnrollmentController::class, 'update'])->name('enrollments.update');
+        Route::patch('/enrollments/{enrollment}/approve', [AdminEnrollmentController::class, 'approve'])->name('enrollments.approve');
+        Route::patch('/enrollments/{enrollment}/reject', [AdminEnrollmentController::class, 'reject'])->name('enrollments.reject');
         Route::post('/enrollments/{enrollment}/recalculate', [AdminEnrollmentController::class, 'recalculateProgress'])->name('enrollments.recalculate');
         Route::delete('/enrollments/{enrollment}/submissions/{submission}', [AdminEnrollmentController::class, 'resetSubmission'])->name('enrollments.submissions.reset');
         Route::delete('/enrollments/{enrollment}/quiz-attempts/{attempt}', [AdminEnrollmentController::class, 'resetQuizAttempt'])->name('enrollments.quizAttempts.reset');
@@ -134,6 +136,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/certificates', [StudentCertificateController::class, 'index'])->name('certificates.index');
         Route::get('/certificates/{id}', [StudentCertificateController::class, 'show'])->name('certificates.show');
         Route::get('/certificates/{id}/download', [StudentCertificateController::class, 'download'])->name('certificates.download');
+
+        Route::post('/courses/{course}/resubmit-payment', [StudentCourseController::class, 'resubmitPayment'])->name('courses.resubmitPayment');
 
         // Rute yang WAJIB memiliki akses kelas aktif
         Route::middleware('course.access.valid')->group(function () {

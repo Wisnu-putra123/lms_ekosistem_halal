@@ -61,7 +61,23 @@ class EnsureCourseAccessIsValid
                 ->latest()
                 ->first();
 
-            if (!$enrollment || !$enrollment->isAccessValid()) {
+            if (!$enrollment) {
+                return redirect()->route('student.courses.index')
+                    ->with('error', 'Anda belum terdaftar pada pelatihan ini.');
+            }
+
+            if ($enrollment->status === 'pending') {
+                return redirect()->route('student.courses.index')
+                    ->with('error', 'Bukti pembayaran Anda sedang menunggu verifikasi Admin.');
+            }
+
+            if ($enrollment->status === 'rejected') {
+                $reason = $enrollment->rejection_reason ? " Alasan: {$enrollment->rejection_reason}" : '';
+                return redirect()->route('student.courses.index')
+                    ->with('error', 'Pendaftaran Anda ditolak.' . $reason . ' Silakan unggah ulang bukti pembayaran di katalog pelatihan.');
+            }
+
+            if (!$enrollment->isAccessValid()) {
                 return redirect()->route('student.courses.index')
                     ->with('error', 'Masa akses pendaftaran Anda untuk pelatihan ini telah berakhir atau tidak berlaku.');
             }

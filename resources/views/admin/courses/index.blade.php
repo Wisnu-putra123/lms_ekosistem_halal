@@ -8,9 +8,6 @@
 
     <!-- Header Banner -->
     <div class="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#123F35] via-[#123F35]/95 to-[#195e4f] p-6 sm:p-8 text-white shadow-md border border-[#E7C982]/40">
-        <!-- <div class="absolute inset-0 -z-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-[#28745B]/60 via-[#123F35] to-[#123F35]"></div>
-        <div class="absolute -right-10 -bottom-10 -z-0 h-44 w-44 rounded-full border border-[#E7C982]/20 blur-xl"></div> -->
-
         <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div class="space-y-1.5 max-w-2xl">
                 <span class="inline-block px-3 py-1 rounded-full text-[10px] font-extrabold tracking-wider bg-[#E7C982]/20 text-[#E7C982] border border-[#E7C982]/40 uppercase">
@@ -181,13 +178,22 @@
                                            class="block font-bold text-[#123F35] hover:text-[#28745B] transition line-clamp-1">
                                             {{ $course->title }}
                                         </a>
-                                        <div class="flex items-center gap-1.5 text-[10px] text-slate-500 whitespace-nowrap">
+                                        <div class="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-500 whitespace-nowrap">
                                             <span class="inline-flex items-center font-mono font-bold text-[#123F35]/80 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-300">
                                                 {{ $course->code }}
                                             </span>
                                             @if($course->enrollment_key)
                                                 <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-[#E7C982]/30 text-[#123F35] font-semibold border border-[#E7C982]">
                                                     Key: {{ $course->enrollment_key }}
+                                                </span>
+                                            @endif
+                                            @if($course->is_paid)
+                                                <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-bold border border-amber-300">
+                                                    {{ $course->formatted_price }}
+                                                </span>
+                                            @else
+                                                <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold border border-emerald-300">
+                                                    Gratis
                                                 </span>
                                             @endif
                                         </div>

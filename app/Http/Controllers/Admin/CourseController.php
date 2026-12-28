@@ -81,6 +81,7 @@ class CourseController extends Controller
     public function store(Request $request)
     {
         $bgField = $request->hasFile('certificate_background') ? 'certificate_background' : 'certificate_bg';
+        $isPaid = $request->boolean('is_paid');
 
         $validated = $request->validate([
             'title'          => ['required', 'string', 'max:255'],
@@ -88,6 +89,8 @@ class CourseController extends Controller
             'category'       => ['required', Rule::in(['penyelia_halal', 'juleha', 'auditor_halal'])],
             'description'    => ['nullable', 'string'],
             'enrollment_key' => ['nullable', 'string', 'max:100'],
+            'is_paid'        => ['nullable', 'boolean'],
+            'price'          => $isPaid ? ['required', 'numeric', 'min:1'] : ['nullable', 'numeric', 'min:0'],
             'status'         => ['required', Rule::in(['draft', 'published', 'archived'])],
             'instructors'    => ['nullable', 'array'],
             'instructors.*'  => ['exists:users,id'],
@@ -99,6 +102,9 @@ class CourseController extends Controller
             'code.unique'             => 'Kode pelatihan sudah digunakan.',
             'category.required'       => 'Kategori pelatihan wajib dipilih.',
             'category.in'             => 'Kategori pelatihan tidak valid.',
+            'price.required'          => 'Biaya pelatihan wajib diisi untuk kursus berbayar.',
+            'price.numeric'           => 'Biaya pelatihan harus berupa angka.',
+            'price.min'               => 'Biaya pelatihan berbayar harus lebih dari 0.',
             'status.required'         => 'Status pelatihan wajib dipilih.',
             'thumbnail.image'         => 'Berkas thumbnail harus berupa gambar.',
             'thumbnail.max'           => 'Ukuran thumbnail maksimal 2MB.',
@@ -108,7 +114,7 @@ class CourseController extends Controller
             "{$bgField}.max"          => 'Ukuran background sertifikat maksimal 5MB.',
         ]);
 
-        DB::transaction(function () use ($request, $validated, $bgField) {
+        DB::transaction(function () use ($request, $validated, $bgField, $isPaid) {
             $thumbnailMediaId = null;
             if ($request->hasFile('thumbnail')) {
                 $thumbnailMediaId = $this->uploadCourseMedia(
@@ -133,6 +139,8 @@ class CourseController extends Controller
                 'thumbnail_media_id'      => $thumbnailMediaId,
                 'certificate_bg_media_id' => $certificateBgMediaId,
                 'enrollment_key'          => !empty($validated['enrollment_key']) ? strtoupper(trim($validated['enrollment_key'])) : Course::generateEnrollmentKey(),
+                'is_paid'                 => $isPaid,
+                'price'                   => $isPaid ? (float) $validated['price'] : 0,
                 'status'                  => $validated['status'],
                 'created_by'              => Auth::id(),
             ]);
@@ -192,6 +200,7 @@ class CourseController extends Controller
         $bgField = $request->hasFile('certificate_background') || $request->exists('certificate_background')
             ? 'certificate_background'
             : 'certificate_bg';
+        $isPaid = $request->boolean('is_paid');
 
         $validated = $request->validate([
             'title'            => ['required', 'string', 'max:255'],
@@ -199,6 +208,8 @@ class CourseController extends Controller
             'category'         => ['required', Rule::in(['penyelia_halal', 'juleha', 'auditor_halal'])],
             'description'      => ['nullable', 'string'],
             'enrollment_key'   => ['nullable', 'string', 'max:100'],
+            'is_paid'          => ['nullable', 'boolean'],
+            'price'            => $isPaid ? ['required', 'numeric', 'min:1'] : ['nullable', 'numeric', 'min:0'],
             'status'           => ['required', Rule::in(['draft', 'published', 'archived'])],
             'instructors'      => ['nullable', 'array'],
             'instructors.*'    => ['exists:users,id'],
@@ -216,6 +227,9 @@ class CourseController extends Controller
             'code.unique'             => 'Kode pelatihan sudah digunakan.',
             'category.required'       => 'Kategori pelatihan wajib dipilih.',
             'category.in'             => 'Kategori pelatihan tidak valid.',
+            'price.required'          => 'Biaya pelatihan wajib diisi untuk kursus berbayar.',
+            'price.numeric'           => 'Biaya pelatihan harus berupa angka.',
+            'price.min'               => 'Biaya pelatihan berbayar harus lebih dari 0.',
             'status.required'         => 'Status pelatihan wajib dipilih.',
             'thumbnail.image'         => 'Berkas thumbnail harus berupa gambar.',
             'thumbnail.max'           => 'Ukuran thumbnail maksimal 2MB.',
@@ -225,7 +239,7 @@ class CourseController extends Controller
             "{$bgField}.max"          => 'Ukuran background sertifikat maksimal 5MB.',
         ]);
 
-        DB::transaction(function () use ($request, $validated, $course, $bgField) {
+        DB::transaction(function () use ($request, $validated, $course, $bgField, $isPaid) {
             $thumbnailMediaId = $course->thumbnail_media_id;
 
             // 1. Jika mengunggah thumbnail baru
@@ -276,6 +290,8 @@ class CourseController extends Controller
                 'thumbnail_media_id'      => $thumbnailMediaId,
                 'certificate_bg_media_id' => $certificateBgMediaId,
                 'enrollment_key'          => !empty($validated['enrollment_key']) ? strtoupper(trim($validated['enrollment_key'])) : $course->enrollment_key,
+                'is_paid'                 => $isPaid,
+                'price'                   => $isPaid ? (float) $validated['price'] : 0,
                 'status'                  => $validated['status'],
             ]);
 

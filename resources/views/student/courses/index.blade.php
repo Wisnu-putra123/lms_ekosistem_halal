@@ -33,7 +33,7 @@
                 </svg>
             </div>
             <!-- Tombol Pencarian -->
-            <button type="submit" class="bg-[#28745B] hover:bg-[#123F35] text-white px-4 py-2 rounded-xl text-xs font-bold transition shadow-xs border border-white/10">
+            <button type="submit" class="bg-[#28745B] hover:bg-[#123F35] text-white px-4 py-2 rounded-xl text-xs font-bold transition shadow-xs border border-white/10 cursor-pointer">
                 Cari
             </button>
             @if($search || request('category'))
@@ -42,8 +42,50 @@
         </form>
     </div>
 
+    <!-- Flash Session Success & Error Alerts -->
+    @if(session('success'))
+        <div class="p-4 bg-emerald-50 border border-emerald-300 text-emerald-800 rounded-2xl flex items-center justify-between text-xs font-medium shadow-2xs">
+            <div class="flex items-center space-x-2">
+                <svg class="w-4 h-4 text-emerald-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+                </svg>
+                <span>{{ session('success') }}</span>
+            </div>
+        </div>
+    @endif
+
+    @if(session('info'))
+        <div class="p-4 bg-sky-50 border border-sky-300 text-sky-800 rounded-2xl flex items-center justify-between text-xs font-medium shadow-2xs">
+            <div class="flex items-center space-x-2">
+                <svg class="w-4 h-4 text-sky-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+                <span>{{ session('info') }}</span>
+            </div>
+        </div>
+    @endif
+
+    @if(session('error') || $errors->any())
+        <div class="p-4 bg-red-50 border border-red-300 text-red-800 rounded-2xl space-y-1 text-xs font-medium shadow-2xs">
+            <div class="flex items-center space-x-2 font-bold text-red-900">
+                <svg class="w-4 h-4 text-red-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+                <span>Gagal Memproses Permintaan:</span>
+            </div>
+            <ul class="list-disc list-inside pl-6 space-y-0.5 text-red-700">
+                @if(session('error'))
+                    <li>{{ session('error') }}</li>
+                @endif
+                @foreach($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
     <!-- Filter Tab Kategori Pelatihan -->
-    <div class="flex items-center space-x-2 overflow-x-auto pb-6 border-b border-[#28745B]/30 text-xs ">
+    <div class="flex items-center space-x-2 overflow-x-auto pb-6 border-b border-[#28745B]/30 text-xs">
         <a href="{{ route('student.courses.index', array_filter(['search' => $search])) }}" 
            class="px-4 py-2 rounded-xl font-bold whitespace-nowrap transition {{ !$category ? 'bg-[#123F35] text-white shadow-xs' : 'bg-white text-slate-600 hover:bg-[#F7F5EE] border border-slate-300' }}">
             Semua Kategori
@@ -62,7 +104,7 @@
         </a>
     </div>
 
-    <!-- TAB 1: KURSUS SAYA (Aktif & Berjalan Masa Tenggang) -->
+    <!-- TAB 1: KURSUS SAYA (Aktif & Selesai) -->
     <div class="space-y-4">
         <h2 class="text-lg font-bold text-[#123F35] flex items-center space-x-2">
             <span class="w-2.5 h-2.5 rounded-full bg-[#28745B]"></span>
@@ -71,7 +113,10 @@
 
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             @forelse($myEnrollments as $enrollment)
-                @php $course = $enrollment->course; @endphp
+                @php
+                    $course = $enrollment->course;
+                    $price = (float) ($course->price ?? 0);
+                @endphp
                 <div class="bg-white rounded-2xl border border-[#28745B]/30 shadow-2xs flex flex-col justify-between overflow-hidden hover:shadow-md hover:border-[#28745B]/30 transition duration-200">
                     
                     {{-- CONTAINER THUMBNAIL BERUKURAN KONSISTEN --}}
@@ -106,6 +151,19 @@
                                 @endif
                             </div>
 
+                            {{-- BADGE GRATIS / BERBAYAR --}}
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                @if($price > 0)
+                                    <span class="text-[10px] font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                                        Rp {{ number_format($price, 0, ',', '.') }}
+                                    </span>
+                                @else
+                                    <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                                        Gratis
+                                    </span>
+                                @endif
+                            </div>
+
                             <h3 class="font-bold text-[#123F35] text-base line-clamp-1 hover:text-[#28745B] transition">
                                 <a href="{{ route('student.courses.show', $course->id) }}" title="{{ $course->title }}">{{ $course->title }}</a>
                             </h3>
@@ -126,7 +184,6 @@
 
                     <div class="px-5 py-3.5 bg-[#F7F5EE]/50 border-t border-[#28745B]/15 rounded-b-2xl flex items-center justify-between">
                         <span class="text-[11px] font-medium text-slate-500 truncate max-w-[140px]">Pengajar: {{ $course->creator->name ?? 'Instruktur' }}</span>
-                        <!-- Tombol Buka Pelatihan -->
                         <a href="{{ route('student.courses.show', $course->id) }}" class="inline-flex items-center space-x-1 bg-[#28745B] hover:bg-[#123F35] text-white px-3.5 py-1.5 rounded-xl text-xs font-bold transition shadow-xs">
                             <span>Buka Pelatihan</span>
                             <svg class="w-3.5 h-3.5 text-[#E7C982]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -152,6 +209,37 @@
 
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             @forelse($availableCourses as $course)
+                @php
+                    $price = (float) ($course->price ?? 0);
+                    $isPaid = $price > 0;
+                    $pendingOrRejected = isset($pendingOrRejectedByCourse) ? $pendingOrRejectedByCourse->get($course->id) : null;
+                    $enrollmentStatus = $pendingOrRejected?->status; // null | 'pending' | 'rejected'
+                    $mode = $enrollmentStatus ?? 'new';
+                    $paymentProofUrl = $pendingOrRejected?->paymentProofMedia
+                        ? asset('storage/' . $pendingOrRejected->paymentProofMedia->file_path)
+                        : null;
+                    $paymentProofName = $pendingOrRejected?->paymentProofMedia?->file_name ?? null;
+                    $paymentSubmittedAt = $pendingOrRejected?->payment_submitted_at
+                        ? \Carbon\Carbon::parse($pendingOrRejected->payment_submitted_at)->format('d M Y H:i')
+                        : null;
+
+                    $coursePayload = [
+                        'id'                   => $course->id,
+                        'title'                => $course->title,
+                        'code'                 => $course->code,
+                        'is_paid'              => $isPaid,
+                        'price'                => $price,
+                        'price_formatted'      => 'Rp ' . number_format($price, 0, ',', '.'),
+                        'mode'                 => $mode, // 'new' | 'pending' | 'rejected'
+                        'rejection_reason'     => $pendingOrRejected?->rejection_reason ?? '',
+                        'payment_proof_url'    => $paymentProofUrl,
+                        'payment_proof_name'   => $paymentProofName,
+                        'payment_submitted_at' => $paymentSubmittedAt,
+                        'payment_amount'       => $pendingOrRejected?->payment_amount
+                            ? 'Rp ' . number_format($pendingOrRejected->payment_amount, 0, ',', '.')
+                            : 'Rp ' . number_format($price, 0, ',', '.'),
+                    ];
+                @endphp
                 <div class="bg-white rounded-2xl border border-[#28745B]/30 shadow-2xs flex flex-col justify-between overflow-hidden hover:shadow-md hover:border-[#28745B]/30 transition duration-200">
                     
                     {{-- CONTAINER THUMBNAIL BERUKURAN KONSISTEN --}}
@@ -180,6 +268,33 @@
                                 </span>
                             </div>
 
+                            {{-- BADGE HARGA & STATUS VERIFIKASI --}}
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                @if($isPaid)
+                                    <span class="text-[10px] font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                                        Rp {{ number_format($price, 0, ',', '.') }}
+                                    </span>
+                                @else
+                                    <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                                        Gratis
+                                    </span>
+                                @endif
+
+                                @if($enrollmentStatus === 'pending')
+                                    <span class="text-[10px] font-bold text-amber-800 bg-amber-100/80 px-2 py-0.5 rounded border border-amber-300">
+                                        Menunggu Verifikasi
+                                    </span>
+                                @elseif($enrollmentStatus === 'rejected')
+                                    <span class="text-[10px] font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
+                                        Ditolak
+                                    </span>
+                                @else
+                                    <span class="text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
+                                        Belum Terdaftar
+                                    </span>
+                                @endif
+                            </div>
+
                             <h3 class="font-bold text-[#123F35] text-base line-clamp-1" title="{{ $course->title }}">
                                 {{ $course->title }}
                             </h3>
@@ -192,10 +307,18 @@
 
                     <div class="px-5 py-3.5 bg-[#F7F5EE]/50 border-t border-[#28745B]/15 rounded-b-2xl flex items-center justify-between">
                         <span class="text-[11px] font-medium text-slate-500 truncate max-w-[140px]">Pengajar: {{ $course->creator->name ?? 'Instruktur' }}</span>
-                        <!-- Tombol Ambil Kursus -->
-                        <button @click="selectedCourse = { id: '{{ $course->id }}', title: '{{ addslashes($course->title) }}', code: '{{ $course->code }}' }; enrollModal = true"
-                                class="bg-[#28745B] hover:bg-[#123F35] text-white px-3.5 py-1.5 rounded-xl text-xs font-bold transition shadow-xs cursor-pointer">
-                            + Ambil Kursus
+                        
+                        {{-- SELALU BUKA POP-UP MODAL (Gratis, Berbayar, Pending, maupun Rejected) --}}
+                        <button type="button"
+                                @click='selectedCourse = @json($coursePayload); enrollModal = true'
+                                class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition shadow-xs cursor-pointer {{ $enrollmentStatus === 'rejected' ? 'bg-rose-600 hover:bg-rose-700 text-white' : ($enrollmentStatus === 'pending' ? 'bg-amber-600 hover:bg-amber-700 text-white' : 'bg-[#28745B] hover:bg-[#123F35] text-white') }}">
+                            @if($enrollmentStatus === 'pending')
+                                Lihat Status
+                            @elseif($enrollmentStatus === 'rejected')
+                                Alasan &amp; Upload Ulang
+                            @else
+                                + Ambil Kursus
+                            @endif
                         </button>
                     </div>
                 </div>
@@ -211,38 +334,151 @@
         </div>
     </div>
 
-    <!-- MODAL MASUKKAN ENROLLMENT KEY -->
+    <!-- MODAL ENROLLMENT DINAMIS (Mode: new | pending | rejected) -->
     <div x-show="enrollModal" class="fixed inset-0 z-50 overflow-y-auto" x-cloak>
         <div class="flex items-center justify-center min-h-screen p-4 text-center">
             <div class="fixed inset-0 bg-[#123F35]/60 backdrop-blur-xs transition-opacity" @click="enrollModal = false"></div>
 
             <div class="inline-block w-full max-w-md p-6 my-8 text-left bg-white rounded-2xl shadow-xl transform transition-all relative z-10 border border-[#28745B]/20">
-                <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
-                    <h3 class="text-base font-bold text-[#123F35]">Daftar Pelatihan</h3>
+                <!-- Header Modal -->
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4 gap-2">
+                    <h3 class="text-base font-bold text-[#123F35]"
+                        x-text="selectedCourse.mode === 'pending' ? 'Status Verifikasi Pembayaran' : (selectedCourse.mode === 'rejected' ? 'Pendaftaran Ditolak' : 'Daftar Pelatihan')">
+                    </h3>
                     <span class="text-xs text-[#123F35] font-extrabold uppercase bg-[#E7C982]/30 px-2 py-0.5 rounded border border-[#E7C982]" x-text="selectedCourse.code"></span>
                 </div>
 
-                <p class="text-xs text-slate-600 mb-4" x-text="'Masukkan Enrollment Key dari pengajar untuk bergabung ke kelas ' + selectedCourse.title"></p>
-
-                <form :action="'/student/courses/' + selectedCourse.id + '/enroll'" method="POST" class="space-y-4">
-                    @csrf
+                <!-- MODE 1: DAFTAR BARU (Gratis / Berbayar) -->
+                <template x-if="selectedCourse.mode === 'new'">
                     <div>
-                        <label class="block text-xs font-bold text-[#123F35] mb-1">Enrollment Key <span class="text-red-500">*</span></label>
-                        <input type="text" name="enrollment_key" placeholder="Contoh: HALAL-8A2B9C" required uppercase
-                               class="w-full px-3.5 py-2.5 bg-[#F7F5EE] border border-[#28745B]/30 rounded-xl text-sm font-extrabold text-[#123F35] focus:outline-none focus:ring-2 focus:ring-[#28745B] uppercase tracking-wider">
-                        @error('enrollment_key')
-                            <p class="text-xs text-red-600 mt-1 font-semibold">{{ $message }}</p>
-                        @enderror
-                    </div>
+                        <p class="text-xs text-slate-600 mb-4"
+                           x-text="selectedCourse.is_paid
+                                ? 'Masukkan Enrollment Key dari pengajar dan unggah bukti pembayaran untuk mendaftar ke kelas ' + selectedCourse.title
+                                : 'Masukkan Enrollment Key dari pengajar untuk bergabung ke kelas ' + selectedCourse.title">
+                        </p>
 
-                    <div class="pt-3 flex justify-end space-x-2 border-t border-slate-100">
-                        <button type="button" @click="enrollModal = false" class="px-4 py-2 text-xs font-bold text-slate-500 hover:bg-slate-100 rounded-xl transition">Batal</button>
-                        <!-- Tombol Konfirmasi -->
-                        <button type="submit" class="bg-[#28745B] hover:bg-[#123F35] text-white px-5 py-2 text-xs font-bold rounded-xl shadow-md transition">
-                            Konfirmasi & Masuk
-                        </button>
+                        <!-- Info Nominal (Khusus Berbayar) -->
+                        <div x-show="selectedCourse.is_paid" class="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs space-y-1">
+                            <div class="flex items-center justify-between">
+                                <span class="text-amber-800 font-semibold">Biaya Pelatihan:</span>
+                                <span class="text-amber-900 font-extrabold text-sm" x-text="selectedCourse.price_formatted"></span>
+                            </div>
+                            <p class="text-[11px] text-amber-700 leading-relaxed">
+                                Setelah mengirim pendaftaran, Admin akan memverifikasi bukti pembayaran Anda sebelum akses kelas dibuka.
+                            </p>
+                        </div>
+
+                        <form :action="'/student/courses/' + selectedCourse.id + '/enroll'" method="POST" enctype="multipart/form-data" class="space-y-4">
+                            @csrf
+                            <div>
+                                <label class="block text-xs font-bold text-[#123F35] mb-1">Enrollment Key <span class="text-red-500">*</span></label>
+                                <input type="text" name="enrollment_key" placeholder="Contoh: HALAL-8A2B9C" required
+                                       class="w-full px-3.5 py-2.5 bg-[#F7F5EE] border border-[#28745B]/30 rounded-xl text-sm font-extrabold text-[#123F35] focus:outline-none focus:ring-2 focus:ring-[#28745B] uppercase tracking-wider">
+                            </div>
+
+                            <!-- Input Bukti Pembayaran (HANYA JIKA BERBAYAR) -->
+                            <div x-show="selectedCourse.is_paid">
+                                <label class="block text-xs font-bold text-[#123F35] mb-1">
+                                    Bukti Pembayaran <span class="text-red-500">*</span>
+                                </label>
+                                <input type="file" name="payment_proof" accept=".pdf,.jpg,.jpeg,.png"
+                                       :required="selectedCourse.is_paid"
+                                       class="w-full text-xs text-slate-600 file:mr-3 file:py-2 py-1 px-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-[#28745B]/15 file:text-[#123F35] hover:file:bg-[#28745B]/25 bg-[#F7F5EE] border border-[#28745B]/30 rounded-xl cursor-pointer">
+                                <p class="text-[11px] text-slate-400 mt-1">Format: PDF, JPG, JPEG, atau PNG (Maks. 5MB).</p>
+                            </div>
+
+                            <div class="pt-3 flex justify-end space-x-2 border-t border-slate-100">
+                                <button type="button" @click="enrollModal = false" class="px-4 py-2 text-xs font-bold text-slate-500 hover:bg-slate-100 rounded-xl transition cursor-pointer">Batal</button>
+                                <button type="submit" class="bg-[#28745B] hover:bg-[#123F35] text-white px-5 py-2 text-xs font-bold rounded-xl shadow-md transition cursor-pointer"
+                                        x-text="selectedCourse.is_paid ? 'Kirim Pendaftaran' : 'Konfirmasi & Masuk'">
+                                </button>
+                            </div>
+                        </form>
                     </div>
-                </form>
+                </template>
+
+                <!-- MODE 2: PENDING (Menunggu Verifikasi Admin) -->
+                <template x-if="selectedCourse.mode === 'pending'">
+                    <div class="space-y-4">
+                        <div class="p-3.5 bg-amber-50 border border-amber-200 rounded-xl space-y-1.5 text-xs">
+                            <p class="font-bold text-amber-900">Menunggu Verifikasi Admin</p>
+                            <p class="text-amber-800 leading-relaxed">
+                                Bukti pembayaran Anda untuk pelatihan <span class="font-bold" x-text="selectedCourse.title"></span> sedang dalam antrean pemeriksaan Admin.
+                            </p>
+                        </div>
+
+                        <div class="bg-[#F7F5EE] border border-[#28745B]/15 rounded-xl p-3.5 space-y-2 text-xs">
+                            <div class="flex items-center justify-between">
+                                <span class="text-slate-500">Nominal:</span>
+                                <span class="font-bold text-[#123F35]" x-text="selectedCourse.payment_amount"></span>
+                            </div>
+                            <div class="flex items-center justify-between" x-show="selectedCourse.payment_submitted_at">
+                                <span class="text-slate-500">Dikirim pada:</span>
+                                <span class="font-semibold text-slate-700" x-text="selectedCourse.payment_submitted_at"></span>
+                            </div>
+                            <div class="flex items-center justify-between pt-2 border-t border-slate-200/70" x-show="selectedCourse.payment_proof_url">
+                                <span class="text-slate-500">Bukti Pembayaran:</span>
+                                <a :href="selectedCourse.payment_proof_url" target="_blank" rel="noopener noreferrer"
+                                   class="font-bold text-[#28745B] hover:text-[#123F35] underline">
+                                    Lihat Bukti →
+                                </a>
+                            </div>
+                        </div>
+
+                        <div class="pt-2 flex justify-end border-t border-slate-100">
+                            <button type="button" @click="enrollModal = false" class="bg-[#123F35] hover:bg-[#28745B] text-white px-5 py-2 text-xs font-bold rounded-xl transition cursor-pointer">
+                                Tutup
+                            </button>
+                        </div>
+                    </div>
+                </template>
+
+                <!-- MODE 3: REJECTED (Tampilkan Alasan + Upload Ulang Bukti) -->
+                <template x-if="selectedCourse.mode === 'rejected'">
+                    <div class="space-y-4">
+                        <div class="p-3.5 bg-rose-50 border border-rose-200 rounded-xl space-y-1.5 text-xs">
+                            <p class="font-bold text-rose-800">Alasan Penolakan dari Admin:</p>
+                            <p class="text-rose-700 leading-relaxed" x-text="selectedCourse.rejection_reason || 'Tidak ada alasan penolakan yang dicantumkan.'"></p>
+                        </div>
+
+                        <div class="bg-[#F7F5EE] border border-slate-200 rounded-xl p-3 space-y-1.5 text-xs">
+                            <div class="flex items-center justify-between">
+                                <span class="text-slate-500">Pelatihan:</span>
+                                <span class="font-bold text-[#123F35] truncate max-w-[200px]" x-text="selectedCourse.title"></span>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <span class="text-slate-500">Biaya:</span>
+                                <span class="font-bold text-[#123F35]" x-text="selectedCourse.price_formatted"></span>
+                            </div>
+                            <div class="flex items-center justify-between" x-show="selectedCourse.payment_proof_url">
+                                <span class="text-slate-500">Bukti Sebelumnya:</span>
+                                <a :href="selectedCourse.payment_proof_url" target="_blank" rel="noopener noreferrer"
+                                   class="font-bold text-slate-600 hover:text-[#123F35] underline">
+                                    Lihat Bukti Lama →
+                                </a>
+                            </div>
+                        </div>
+
+                        <form :action="'/student/courses/' + selectedCourse.id + '/resubmit-payment'" method="POST" enctype="multipart/form-data" class="space-y-4">
+                            @csrf
+                            <div>
+                                <label class="block text-xs font-bold text-[#123F35] mb-1">
+                                    Unggah Ulang Bukti Pembayaran <span class="text-red-500">*</span>
+                                </label>
+                                <input type="file" name="payment_proof" accept=".pdf,.jpg,.jpeg,.png" required
+                                       class="w-full text-xs text-slate-600 file:mr-3 file:py-2 py-1 px-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-rose-50 file:text-rose-700 hover:file:bg-rose-100 bg-[#F7F5EE] border border-rose-200 rounded-xl cursor-pointer">
+                                <p class="text-[11px] text-slate-400 mt-1">Format: PDF, JPG, JPEG, atau PNG (Maks. 5MB).</p>
+                            </div>
+
+                            <div class="pt-3 flex justify-end space-x-2 border-t border-slate-100">
+                                <button type="button" @click="enrollModal = false" class="px-4 py-2 text-xs font-bold text-slate-500 hover:bg-slate-100 rounded-xl transition cursor-pointer">Batal</button>
+                                <button type="submit" class="bg-rose-600 hover:bg-rose-700 text-white px-5 py-2 text-xs font-bold rounded-xl shadow-md transition cursor-pointer">
+                                    Kirim Ulang Bukti
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </template>
             </div>
         </div>
     </div>

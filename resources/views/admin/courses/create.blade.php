@@ -67,6 +67,63 @@
                 @enderror
             </div>
 
+            <!-- Jenis & Biaya Pelatihan (Gratis / Berbayar) -->
+            <div x-data="{ isPaid: {{ old('is_paid', '0') == '1' ? 'true' : 'false' }} }"
+                 class="p-4 bg-[#F7F5EE] rounded-2xl border border-slate-300 space-y-3">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <label class="block text-xs font-bold text-[#123F35]">
+                        Biaya Pelatihan <span class="text-red-500">*</span>
+                    </label>
+                    <div class="inline-flex rounded-xl border border-slate-300 bg-white p-1 gap-1 w-fit">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="is_paid" value="0" class="sr-only"
+                                   :checked="!isPaid" @change="isPaid = false">
+                            <span class="block px-3.5 py-1.5 rounded-lg text-xs font-bold transition"
+                                  :class="!isPaid ? 'bg-[#28745B] text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-100'">
+                                Gratis
+                            </span>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="is_paid" value="1" class="sr-only"
+                                   :checked="isPaid" @change="isPaid = true">
+                            <span class="block px-3.5 py-1.5 rounded-lg text-xs font-bold transition"
+                                  :class="isPaid ? 'bg-[#28745B] text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-100'">
+                                Berbayar
+                            </span>
+                        </label>
+                    </div>
+                </div>
+
+                <div x-show="isPaid" x-cloak class="space-y-1.5 pt-1">
+                    <label for="price" class="block text-xs font-bold text-[#123F35]">
+                        Nominal Biaya (Rp) <span class="text-red-500">*</span>
+                    </label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-xs font-bold text-slate-500 pointer-events-none">
+                            Rp
+                        </span>
+                        <input type="number" id="price" name="price"
+                               value="{{ old('price', 0) }}"
+                               min="1" step="1000" placeholder="150000"
+                               :disabled="!isPaid"
+                               :required="isPaid"
+                               class="w-full pl-10 pr-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-bold text-[#123F35] focus:outline-none focus:ring-2 focus:ring-[#28745B] disabled:bg-slate-100 disabled:text-slate-400 transition">
+                    </div>
+                    <p class="text-[11px] text-slate-500">Peserta wajib mengunggah bukti pembayaran saat mendaftar dan menunggu verifikasi Admin.</p>
+                </div>
+
+                <p x-show="!isPaid" class="text-[11px] text-slate-500">
+                    Peserta dapat langsung aktif mengikuti pelatihan setelah memasukkan Enrollment Key yang sesuai.
+                </p>
+
+                @error('price')
+                    <p class="text-xs text-red-600 mt-1 font-medium">{{ $message }}</p>
+                @enderror
+                @error('is_paid')
+                    <p class="text-xs text-red-600 mt-1 font-medium">{{ $message }}</p>
+                @enderror
+            </div>
+
             <!-- Upload Thumbnail Gambar -->
             <div>
                 <label for="thumbnail" class="block text-xs font-bold text-[#123F35] mb-1">Gambar Thumbnail Pelatihan <span class="text-slate-400 font-normal">(Opsional)</span></label>

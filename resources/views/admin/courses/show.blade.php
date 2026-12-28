@@ -78,6 +78,15 @@
                     <span class="inline-flex items-center px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-white/15 text-white border border-white/25">
                         {{ $categoryLabels[$course->category] ?? ucfirst(str_replace('_', ' ', $course->category)) }}
                     </span>
+                    @if($course->is_paid)
+                        <span class="inline-flex items-center px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-amber-400/20 text-amber-200 border border-amber-300/40">
+                            {{ $course->formatted_price }}
+                        </span>
+                    @else
+                        <span class="inline-flex items-center px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-emerald-400/20 text-emerald-200 border border-emerald-300/40">
+                            Gratis
+                        </span>
+                    @endif
                     @if($course->status === 'published')
                         <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-extrabold uppercase bg-emerald-400/20 text-emerald-200 border border-emerald-300/40">
                             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
@@ -196,16 +205,16 @@
                 Background Sertifikat
             </h2>
 
-            @if($course->certificateBg)
+            @if($course->certificateBackground)
                 <div class="space-y-2">
-                    <a href="{{ asset('storage/' . $course->certificateBg->file_path) }}" target="_blank" class="block group">
-                        <img src="{{ asset('storage/' . $course->certificateBg->file_path) }}"
+                    <a href="{{ asset('storage/' . $course->certificateBackground->file_path) }}" target="_blank" class="block group">
+                        <img src="{{ asset('storage/' . $course->certificateBackground->file_path) }}"
                              alt="Template Sertifikat"
                              class="w-full h-36 object-cover rounded-xl border border-slate-300 group-hover:opacity-90 transition">
                     </a>
                     <div class="flex items-center justify-between text-[11px]">
-                        <span class="text-slate-600 truncate max-w-[180px]">{{ $course->certificateBg->file_name }}</span>
-                        <a href="{{ asset('storage/' . $course->certificateBg->file_path) }}" target="_blank"
+                        <span class="text-slate-600 truncate max-w-[180px]">{{ $course->certificateBackground->file_name }}</span>
+                        <a href="{{ asset('storage/' . $course->certificateBackground->file_path) }}" target="_blank"
                            class="font-bold text-[#28745B] hover:text-[#123F35] whitespace-nowrap">
                             Pratinjau &rarr;
                         </a>
@@ -340,6 +349,14 @@
                                 @elseif($enrollment->status === 'active')
                                     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-sky-100 text-sky-800 border border-sky-300 whitespace-nowrap">
                                         Active
+                                    </span>
+                                @elseif($enrollment->status === 'pending')
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-amber-100 text-amber-800 border border-amber-300 whitespace-nowrap">
+                                        Pending
+                                    </span>
+                                @elseif($enrollment->status === 'rejected')
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-rose-100 text-rose-800 border border-rose-300 whitespace-nowrap">
+                                        Rejected
                                     </span>
                                 @else
                                     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-red-100 text-red-700 border border-red-300 whitespace-nowrap">
