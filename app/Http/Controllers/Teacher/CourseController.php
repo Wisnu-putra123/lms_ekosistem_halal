@@ -95,12 +95,16 @@ class CourseController extends Controller
 
     public function store(Request $request)
     {
+        $isPaid = $request->boolean('is_paid');
+
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'code' => ['required', 'string', 'max:255', 'unique:courses,code'],
             'category' => ['required', Rule::in(['penyelia_halal', 'juleha', 'auditor_halal'])],
             'description' => ['nullable', 'string'],
             'enrollment_key' => ['required', 'string', 'max:100', 'unique:courses,enrollment_key'],
+            'is_paid' => ['nullable', 'boolean'],
+            'price' => $isPaid ? ['required', 'numeric', 'min:1'] : ['nullable', 'numeric', 'min:0'],
             'status' => ['required', Rule::in(['draft', 'published', 'archived'])],
             'thumbnail' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
             'certificate_background' => ['required', 'image', 'mimes:jpeg,png,jpg,webp', 'max:3072'],
@@ -114,6 +118,9 @@ class CourseController extends Controller
             'category.in' => 'Kategori kursus tidak valid.',
             'enrollment_key.required' => 'Enrollment key wajib diisi.',
             'enrollment_key.unique' => 'Enrollment key sudah digunakan.',
+            'price.required' => 'Biaya pelatihan wajib diisi untuk kursus berbayar.',
+            'price.numeric' => 'Biaya pelatihan harus berupa angka.',
+            'price.min' => 'Biaya pelatihan berbayar harus lebih dari 0.',
             'status.required' => 'Status kursus wajib dipilih.',
             'status.in' => 'Status kursus tidak valid.',
             'thumbnail.image' => 'Berkas thumbnail harus berupa gambar.',
@@ -166,6 +173,8 @@ class CourseController extends Controller
             'thumbnail_media_id' => $thumbnailMediaId,
             'certificate_bg_media_id' => $certificateBgMediaId,
             'enrollment_key' => strtoupper($validated['enrollment_key']),
+            'is_paid' => $isPaid,
+            'price' => $isPaid ? (float) $validated['price'] : 0,
             'status' => $validated['status'],
             'created_by' => Auth::id(),
         ]);
@@ -187,7 +196,6 @@ class CourseController extends Controller
         $isAssigned = $course->created_by === $userId
             || $course->instructors()->where('users.id', $userId)->exists();
 
-        // Cegah akses ke course non-published yang tidak diampu oleh Teacher ini
         if ($course->status !== 'published' && !$isAssigned) {
             abort(403, 'Kursus ini belum dipublikasikan dan tidak Anda ampu.');
         }
@@ -198,8 +206,6 @@ class CourseController extends Controller
 
     public function edit(Course $course)
     {
-        // $this->authorizeAccess($course);
-
         $teachers = User::where('role', 'teacher')
             ->where('id', '!=', $course->created_by)
             ->orderBy('name', 'asc')
@@ -215,7 +221,7 @@ class CourseController extends Controller
 
     public function update(Request $request, Course $course)
     {
-        // $this->authorizeAccess($course);
+        $isPaid = $request->boolean('is_paid');
 
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
@@ -223,6 +229,8 @@ class CourseController extends Controller
             'category' => ['required', Rule::in(['penyelia_halal', 'juleha', 'auditor_halal'])],
             'description' => ['nullable', 'string'],
             'enrollment_key' => ['required', 'string', 'max:100', Rule::unique('courses', 'enrollment_key')->ignore($course->id)],
+            'is_paid' => ['nullable', 'boolean'],
+            'price' => $isPaid ? ['required', 'numeric', 'min:1'] : ['nullable', 'numeric', 'min:0'],
             'status' => ['required', Rule::in(['draft', 'published', 'archived'])],
             'thumbnail' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
             'remove_thumbnail' => ['nullable', 'boolean'],
@@ -242,6 +250,9 @@ class CourseController extends Controller
             'category.in' => 'Kategori kursus tidak valid.',
             'enrollment_key.required' => 'Enrollment key wajib diisi.',
             'enrollment_key.unique' => 'Enrollment key sudah digunakan.',
+            'price.required' => 'Biaya pelatihan wajib diisi untuk kursus berbayar.',
+            'price.numeric' => 'Biaya pelatihan harus berupa angka.',
+            'price.min' => 'Biaya pelatihan berbayar harus lebih dari 0.',
             'status.required' => 'Status kursus wajib dipilih.',
             'status.in' => 'Status kursus tidak valid.',
             'thumbnail.image' => 'Berkas thumbnail harus berupa gambar.',
@@ -315,6 +326,8 @@ class CourseController extends Controller
             'thumbnail_media_id' => $thumbnailMediaId,
             'certificate_bg_media_id' => $certificateBgMediaId,
             'enrollment_key' => strtoupper($validated['enrollment_key']),
+            'is_paid' => $isPaid,
+            'price' => $isPaid ? (float) $validated['price'] : 0,
             'status' => $validated['status'],
         ]);
 
@@ -331,8 +344,6 @@ class CourseController extends Controller
 
     public function regenerateKey(Course $course)
     {
-        // $this->authorizeAccess($course);
-
         $newKey = Course::generateEnrollmentKey();
         $course->update(['enrollment_key' => $newKey]);
 
@@ -341,8 +352,6 @@ class CourseController extends Controller
 
     public function destroy(Course $course)
     {
-        // $this->authorizeAccess($course);
-
         $hasCompletedEnrollment = $course->enrollments()->where('status', 'completed')->exists();
         $hasPublishedCertificate = Certificate::where('status', 'published')
             ->where(function ($q) use ($course) {
@@ -386,16 +395,4 @@ class CourseController extends Controller
         return redirect()->route('teacher.courses.index')
             ->with('success', 'Pelatihan berhasil dihapus.');
     }
-
-
-    // private function authorizeAccess(Course $course): void
-    // {
-    //     $userId = Auth::id();
-    //     $isCreator = $course->created_by === $userId;
-    //     $isInstructor = $course->instructors()->where('users.id', $userId)->exists();
-
-    //     if (!$isCreator && !$isInstructor) {
-    //         abort(403, 'Anda tidak memiliki akses ke kursus ini.');
-    //     }
-    // }
 }

@@ -8,6 +8,12 @@
     $isExpired = $enrollment->access_expires_at && $enrollment->access_expires_at->isPast();
     $initialAccessMode = old('access_mode', $enrollment->access_expires_at ? 'limited' : 'unlimited');
     $defaultExpiresAt = old('access_expires_at', $enrollment->access_expires_at ? $enrollment->access_expires_at->format('Y-m-d\TH:i') : '');
+    $paymentAmount = (float) ($enrollment->payment_amount ?? $enrollment->course->price ?? 0);
+    $proofMedia = $enrollment->paymentProofMedia;
+    $proofUrl = $proofMedia && $proofMedia->file_path ? asset('storage/' . $proofMedia->file_path) : null;
+    $proofName = $proofMedia->file_name ?? $proofMedia->original_name ?? basename($proofMedia->file_path ?? 'Bukti Pembayaran');
+    $proofMime = $proofMedia->mime_type ?? '';
+    $showPaymentCard = $paymentAmount > 0 || $proofMedia || in_array($enrollment->status, ['pending', 'rejected']);
 @endphp
 
 <div class="min-h-screen bg-white py-8 px-4 sm:px-6 lg:px-8"
@@ -17,6 +23,7 @@
         previewUrl: '',
         previewTitle: '',
         previewType: 'other',
+        rejectModal: false,
         openPreview(url, title, mimeOrExt) {
             this.previewUrl = url;
             this.previewTitle = title;
@@ -40,8 +47,8 @@
                 <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
                 </svg>
-            <span>Kembali ke Manajemen Enrollment</span>
-        </a>
+                <span>Kembali ke Manajemen Enrollment</span>
+            </a>
         </div>
 
         {{-- Header Banner --}}
@@ -76,7 +83,7 @@
                     <form method="POST" action="{{ route('admin.enrollments.recalculate', $enrollment) }}">
                         @csrf
                         <button type="submit"
-                                class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white text-[#123F35] hover:bg-emerald-50 text-sm font-semibold shadow-sm transition">
+                                class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white text-[#123F35] hover:bg-emerald-50 text-sm font-semibold shadow-sm transition cursor-pointer">
                             <svg class="w-4 h-4 text-[#28745B]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
                             </svg>
@@ -90,7 +97,7 @@
                         @csrf
                         @method('DELETE')
                         <button type="submit"
-                                class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-amber-300 bg-amber-50 text-amber-800 text-sm font-semibold hover:bg-amber-100 transition">
+                                class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-amber-300 bg-amber-50 text-amber-800 text-sm font-semibold hover:bg-amber-100 transition cursor-pointer">
                             <svg class="w-4 h-4 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
                             </svg>
@@ -105,7 +112,7 @@
                             @csrf
                             @method('DELETE')
                             <button type="submit"
-                                    class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-red-600/90 hover:bg-red-600 text-white border border-red-400/30 text-sm font-semibold shadow-sm transition">
+                                    class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-red-600/90 hover:bg-red-600 text-white border border-red-400/30 text-sm font-semibold shadow-sm transition cursor-pointer">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
                                 </svg>
@@ -140,7 +147,7 @@
             </div>
         @endif
 
-        {{-- Grid Utama: Kiri (Profil & Pengaturan Akses) | Kanan (Detail Akademik) --}}
+        {{-- Grid Utama: Kiri (Profil, Pembayaran & Pengaturan Akses) | Kanan (Detail Akademik) --}}
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
             {{-- KOLOM KIRI (4 Kolom) --}}
@@ -214,6 +221,115 @@
                     </div>
                 </div>
 
+                {{-- Kartu Verifikasi Pembayaran & Bukti Transfer --}}
+                @if ($showPaymentCard)
+                    <div class="bg-white rounded-2xl border border-gray-200/80 shadow-xs overflow-hidden">
+                        <div class="px-5 py-3.5 bg-[#28745B] text-white flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2.5">
+                                <span class="w-7 h-7 rounded-lg bg-white/15 text-white flex items-center justify-center shrink-0">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/>
+                                    </svg>
+                                </span>
+                                <h3 class="text-sm font-bold">Verifikasi Pembayaran</h3>
+                            </div>
+                            @if ($enrollment->status === 'pending')
+                                <span class="px-2 py-0.5 rounded-full bg-amber-300 text-amber-950 text-[10px] font-extrabold uppercase">Pending</span>
+                            @elseif ($enrollment->status === 'rejected')
+                                <span class="px-2 py-0.5 rounded-full bg-rose-200 text-rose-900 text-[10px] font-extrabold uppercase">Ditolak</span>
+                            @else
+                                <span class="px-2 py-0.5 rounded-full bg-emerald-200 text-emerald-900 text-[10px] font-extrabold uppercase">Terverifikasi</span>
+                            @endif
+                        </div>
+
+                        <div class="p-5 space-y-3.5 text-xs">
+                            <div class="flex justify-between items-center py-1.5 border-b border-gray-100">
+                                <span class="text-gray-500">Biaya Pelatihan</span>
+                                @if ($paymentAmount > 0)
+                                    <span class="font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                                        Rp {{ number_format($paymentAmount, 0, ',', '.') }}
+                                    </span>
+                                @else
+                                    <span class="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                                        Gratis
+                                    </span>
+                                @endif
+                            </div>
+
+                            @if ($enrollment->payment_submitted_at)
+                                <div class="flex justify-between py-1.5 border-b border-gray-100">
+                                    <span class="text-gray-500">Dikirim Pada</span>
+                                    <span class="font-medium text-gray-800">{{ \Carbon\Carbon::parse($enrollment->payment_submitted_at)->format('d M Y, H:i') }}</span>
+                                </div>
+                            @endif
+
+                            @if ($enrollment->verified_at)
+                                <div class="flex justify-between py-1.5 border-b border-gray-100">
+                                    <span class="text-gray-500">Diverifikasi Pada</span>
+                                    <span class="font-medium text-gray-800">{{ \Carbon\Carbon::parse($enrollment->verified_at)->format('d M Y, H:i') }}</span>
+                                </div>
+                            @endif
+
+                            @if ($enrollment->status === 'rejected' && $enrollment->rejection_reason)
+                                <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 space-y-1">
+                                    <span class="block text-[11px] font-bold text-rose-800">Alasan Penolakan:</span>
+                                    <p class="text-rose-700 leading-relaxed">{{ $enrollment->rejection_reason }}</p>
+                                </div>
+                            @endif
+
+                            {{-- Bukti Pembayaran --}}
+                            <div class="pt-1">
+                                <span class="block text-[11px] font-semibold text-gray-500 mb-2">Bukti Pembayaran:</span>
+                                @if ($proofUrl)
+                                    <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[#F7F5EE] border border-[#28745B]/20">
+                                        <span class="font-medium text-gray-800 truncate" title="{{ $proofName }}">
+                                            {{ $proofName }}
+                                        </span>
+                                        <div class="flex items-center gap-2 shrink-0">
+                                            <button type="button"
+                                                    @click="openPreview('{{ $proofUrl }}', '{{ addslashes($proofName) }}', '{{ $proofMime }}')"
+                                                    class="text-[#28745B] hover:text-[#123F35] font-bold hover:underline cursor-pointer">
+                                                Preview
+                                            </button>
+                                            <a href="{{ $proofUrl }}" download="{{ $proofName }}"
+                                               class="text-gray-600 hover:text-gray-900 font-semibold">
+                                                Unduh
+                                            </a>
+                                        </div>
+                                    </div>
+                                @else
+                                    <p class="text-gray-400 italic">Belum ada bukti pembayaran yang diunggah.</p>
+                                @endif
+                            </div>
+
+                            {{-- Tombol Aksi Verifikasi --}}
+                            @if (in_array($enrollment->status, ['pending', 'rejected']))
+                                <div class="pt-3 border-t border-gray-100 flex items-center gap-2">
+                                    <form method="POST"
+                                          action="{{ route('admin.enrollments.approve', $enrollment) }}"
+                                          class="flex-1"
+                                          onsubmit="return confirm('Setujui pendaftaran peserta {{ addslashes($enrollment->user->name ?? '') }}?')">
+                                        @csrf
+                                        @method('PATCH')
+                                        <button type="submit"
+                                                class="w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-2xs cursor-pointer">
+                                            ✓ Setujui
+                                        </button>
+                                    </form>
+
+                                    @if ($enrollment->status === 'pending')
+                                        <button type="button"
+                                                @click="rejectModal = true"
+                                                class="flex-1 py-2 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition shadow-2xs cursor-pointer">
+                                            ✕ Tolak
+                                        </button>
+                                    @endif
+                                </div>
+                            @endif
+                        </div>
+                    </div>
+                @endif
+
                 {{-- Form Pengaturan Status & Waktu Akses --}}
                 <div class="bg-white rounded-2xl border border-gray-200/80 shadow-xs overflow-hidden">
                     <div class="px-5 py-3.5 bg-[#28745B] text-white flex items-center gap-2.5">
@@ -222,7 +338,7 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>
                             </svg>
                         </span>
-                        <h3 class="text-sm font-bold">Pengaturan Status & Masa Akses</h3>
+                        <h3 class="text-sm font-bold">Pengaturan Status &amp; Masa Akses</h3>
                     </div>
 
                     <form method="POST" action="{{ route('admin.enrollments.update', $enrollment) }}" class="p-5 space-y-4">
@@ -235,6 +351,8 @@
                                     class="w-full py-2.5 px-3 text-sm rounded-xl border border-gray-300 focus:border-[#28745B] focus:ring-2 focus:ring-[#28745B]/20 transition">
                                 <option value="active" @selected(old('status', $enrollment->status) === 'active')>Aktif</option>
                                 <option value="completed" @selected(old('status', $enrollment->status) === 'completed')>Selesai (Completed)</option>
+                                <option value="pending" @selected(old('status', $enrollment->status) === 'pending')>Pending (Menunggu Verifikasi)</option>
+                                <option value="rejected" @selected(old('status', $enrollment->status) === 'rejected')>Ditolak (Rejected)</option>
                                 <option value="dropped" @selected(old('status', $enrollment->status) === 'dropped')>Berhenti (Dropped)</option>
                             </select>
                             @error('status')
@@ -260,7 +378,7 @@
 
                         <div x-show="accessMode === 'limited'" x-cloak>
                             <label for="access_expires_at" class="block text-xs font-semibold text-gray-700 mb-1.5">
-                                Tanggal & Waktu Berakhir
+                                Tanggal &amp; Waktu Berakhir
                             </label>
                             <input type="datetime-local"
                                    name="access_expires_at"
@@ -278,7 +396,7 @@
                         </div>
 
                         <button type="submit"
-                                class="w-full py-2.5 px-4 rounded-xl bg-[#28745B] text-white text-sm font-semibold hover:bg-[#123F35] transition shadow-2xs">
+                                class="w-full py-2.5 px-4 rounded-xl bg-[#28745B] text-white text-sm font-semibold hover:bg-[#123F35] transition shadow-2xs cursor-pointer">
                             Simpan Perubahan
                         </button>
                     </form>
@@ -532,6 +650,55 @@
         </div>
     </div>
 
+    {{-- MODAL TOLAK PENDAFTARAN --}}
+    <div x-show="rejectModal"
+         x-cloak
+         class="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+        <div @click.away="rejectModal = false"
+             class="bg-white rounded-2xl max-w-md w-full shadow-xl border border-gray-200 overflow-hidden">
+            <div class="px-6 py-4 bg-rose-700 text-white flex items-center justify-between">
+                <div>
+                    <h3 class="text-base font-bold">Tolak Bukti Pembayaran</h3>
+                    <p class="text-xs text-rose-100 mt-0.5 truncate">{{ $enrollment->user->name ?? '-' }} &bull; {{ $enrollment->course->title ?? '-' }}</p>
+                </div>
+                <button type="button" @click="rejectModal = false" class="p-1 rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <form method="POST" action="{{ route('admin.enrollments.reject', $enrollment) }}" class="p-6 space-y-4">
+                @csrf
+                @method('PATCH')
+
+                <div>
+                    <label for="rejection_reason" class="block text-xs font-semibold text-gray-700 mb-1.5">
+                        Alasan Penolakan <span class="text-red-500">*</span>
+                    </label>
+                    <textarea name="rejection_reason"
+                              id="rejection_reason"
+                              rows="3"
+                              required
+                              placeholder="Contoh: Nominal transfer tidak sesuai atau bukti kurang jelas..."
+                              class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-300 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 transition"></textarea>
+                    <p class="mt-1 text-[11px] text-gray-500">Alasan ini akan ditampilkan kepada peserta di katalog kelas agar dapat mengunggah ulang bukti yang benar.</p>
+                </div>
+
+                <div class="pt-2 flex items-center justify-end gap-2 border-t border-gray-100">
+                    <button type="button" @click="rejectModal = false"
+                            class="px-4 py-2 rounded-xl border border-gray-300 text-xs font-semibold text-gray-700 hover:bg-gray-50 transition cursor-pointer">
+                        Batal
+                    </button>
+                    <button type="submit"
+                            class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition shadow-2xs cursor-pointer">
+                        Tolak Pendaftaran
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     {{-- MODAL PREVIEW BERKAS (PDF / GAMBAR / UNDUH) --}}
     <div x-show="previewModal"
          x-cloak
@@ -546,7 +713,7 @@
                        class="px-3 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-semibold transition">
                         Unduh Berkas
                     </a>
-                    <button type="button" @click="previewModal = false" class="p-1 rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition">
+                    <button type="button" @click="previewModal = false" class="p-1 rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition cursor-pointer">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
                         </svg>

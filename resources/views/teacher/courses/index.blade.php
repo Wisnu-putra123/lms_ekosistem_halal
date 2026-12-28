@@ -1,4 +1,4 @@
-    @extends('layouts.app')
+@extends('layouts.app')
 
 @section('title', 'Kelola Kursus - LPP-JPH LMS')
 @section('header_title', isset($category) && isset($categoryLabels[$category]) ? 'Kelola Kelas: ' . $categoryLabels[$category] : 'Kelola Kursus & Pelatihan')
@@ -52,6 +52,37 @@
             </a>
         </div>
     </div>
+
+    <!-- Flash Session Success & Error Alerts -->
+    @if(session('success'))
+        <div class="p-4 bg-emerald-50 border border-emerald-300 text-emerald-800 rounded-2xl flex items-center justify-between text-xs font-medium shadow-2xs">
+            <div class="flex items-center space-x-2">
+                <svg class="w-4 h-4 text-emerald-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+                </svg>
+                <span>{{ session('success') }}</span>
+            </div>
+        </div>
+    @endif
+
+    @if(session('error') || $errors->any())
+        <div class="p-4 bg-red-50 border border-red-300 text-red-800 rounded-2xl space-y-1 text-xs font-medium shadow-2xs">
+            <div class="flex items-center space-x-2 font-bold text-red-900">
+                <svg class="w-4 h-4 text-red-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+                <span>Gagal Memproses Kursus:</span>
+            </div>
+            <ul class="list-disc list-inside pl-6 space-y-0.5 text-red-700">
+                @if(session('error'))
+                    <li>{{ session('error') }}</li>
+                @endif
+                @foreach($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
 
     <!-- Filter Tab Kategori Pelatihan -->
     <div class="flex items-center space-x-2 overflow-x-auto pb-6 border-b border-[#28745B]/30 text-xs">
@@ -116,10 +147,19 @@
                                 @endif
                             </div>
 
-                            <div class="flex items-center space-x-1.5">
+                            <div class="flex flex-wrap items-center gap-1.5">
                                 <span class="text-[10px] font-bold text-[#123F35] bg-[#E7C982]/20 px-2 py-0.5 rounded border border-[#E7C982]/40">
                                     {{ $course->category_label }}
                                 </span>
+                                @if($course->price > 0)
+                                    <span class="text-[10px] font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                                        Rp {{ number_format($course->price, 0, ',', '.') }}
+                                    </span>
+                                @else
+                                    <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                                        Gratis
+                                    </span>
+                                @endif
                             </div>
 
                             <h3 class="font-bold text-[#123F35] text-base line-clamp-1 hover:text-[#28745B] transition" title="{{ $course->title }}">
@@ -211,6 +251,18 @@
                                 <span class="text-[10px] font-bold text-[#123F35] bg-[#28745B]/15 px-2 py-0.5 rounded border border-[#28745B]/30">
                                     {{ $course->category_label }}
                                 </span>
+                            </div>
+
+                            <div class="flex items-center gap-1.5">
+                                @if($course->price > 0)
+                                    <span class="text-[10px] font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                                        Rp {{ number_format($course->price, 0, ',', '.') }}
+                                    </span>
+                                @else
+                                    <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                                        Gratis
+                                    </span>
+                                @endif
                             </div>
 
                             <h3 class="font-bold text-[#123F35] text-base line-clamp-1" title="{{ $course->title }}">

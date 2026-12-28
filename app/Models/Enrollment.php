@@ -15,6 +15,12 @@ class Enrollment extends Model
         'user_id',
         'enrolled_at',
         'status',
+        'payment_proof_media_id',
+        'payment_amount',
+        'payment_submitted_at',
+        'verified_by',
+        'verified_at',
+        'rejection_reason',
         'completed_at',
         'access_expires_at',
         'transcript_snapshot', // Ditambahkan: Snapshot riwayat nilai saat lulus
@@ -22,6 +28,9 @@ class Enrollment extends Model
 
     protected $casts = [
         'enrolled_at' => 'datetime',
+        'payment_amount' => 'decimal:2',
+        'payment_submitted_at' => 'datetime',
+        'verified_at' => 'datetime',
         'completed_at' => 'datetime',
         'access_expires_at' => 'datetime',
         'transcript_snapshot' => 'array',
@@ -35,6 +44,16 @@ class Enrollment extends Model
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function paymentProofMedia()
+    {
+        return $this->belongsTo(Media::class, 'payment_proof_media_id');
+    }
+
+    public function verifier()
+    {
+        return $this->belongsTo(User::class, 'verified_by');
     }
 
     public function progress()

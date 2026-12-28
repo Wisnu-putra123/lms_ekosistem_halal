@@ -4,13 +4,21 @@ namespace App\Http\Controllers\Admin;
 
 use App\Helpers\CourseProgressHelper;
 use App\Http\Controllers\Controller;
+use App\Models\AssignmentAttachment;
 use App\Models\AssignmentSubmission;
+use App\Models\Certificate;
 use App\Models\Course;
 use App\Models\CourseProgress;
 use App\Models\Enrollment;
+use App\Models\MaterialView;
+use App\Models\Media;
 use App\Models\QuizAttempt;
+use App\Models\QuizAttemptQuestion;
+use App\Models\SubmissionAttachment;
+use App\Models\SubmissionFeedbackAttachment;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -24,9 +32,11 @@ class EnrollmentController extends Controller
     {
         $query = Enrollment::with([
             'user:id,name,email,nik,institution',
-            'course:id,title,code,category,status',
+            'course:id,title,code,category,status,is_paid,price',
             'progress',
             'certificate:id,enrollment_id,certificate_number,status',
+            'paymentProofMedia',
+            'verifier:id,name',
         ]);
 
         // Filter berdasarkan pelatihan
@@ -34,7 +44,7 @@ class EnrollmentController extends Controller
             $query->where('course_id', $request->course_id);
         }
 
-        // Filter berdasarkan status enrollment (active, completed, dropped)
+        // Filter berdasarkan status enrollment (pending, active, rejected, completed, dropped)
         if ($request->filled('status')) {
             $query->where('status', $request->status);
         }
@@ -79,10 +89,12 @@ class EnrollmentController extends Controller
 
         // Statistik ringkas
         $stats = [
-            'total' => Enrollment::count(),
-            'active' => Enrollment::where('status', 'active')->count(),
+            'total'     => Enrollment::count(),
+            'pending'   => Enrollment::where('status', 'pending')->count(),
+            'active'    => Enrollment::where('status', 'active')->count(),
+            'rejected'  => Enrollment::where('status', 'rejected')->count(),
             'completed' => Enrollment::where('status', 'completed')->count(),
-            'expired' => Enrollment::whereNotNull('access_expires_at')
+            'expired'   => Enrollment::whereNotNull('access_expires_at')
                 ->where('access_expires_at', '<', now())
                 ->count(),
         ];
@@ -120,7 +132,6 @@ class EnrollmentController extends Controller
 
         DB::transaction(function () use ($validated, $course, $allowReEnroll, &$enrolledCount, &$skippedCount) {
             foreach ($validated['user_ids'] as $userId) {
-                // Cek apakah user masih memiliki enrollment aktif pada course yang sama
                 $hasActiveEnrollment = Enrollment::where('course_id', $course->id)
                     ->where('user_id', $userId)
                     ->where('status', 'active')
@@ -163,7 +174,7 @@ class EnrollmentController extends Controller
     }
 
     /**
-     * Menampilkan detail enrollment, pengaturan waktu akses, file submission, & feedback.
+     * Menampilkan detail enrollment, pengaturan waktu akses, bukti pembayaran, file submission, & feedback.
      */
     public function show(Enrollment $enrollment)
     {
@@ -182,6 +193,8 @@ class EnrollmentController extends Controller
             'course.meetings.assignments.quiz',
             'progress',
             'certificate',
+            'paymentProofMedia',
+            'verifier:id,name',
         ]);
 
         // Ambil seluruh submission tugas milik enrollment ini beserta lampiran jawaban & feedback
@@ -211,12 +224,66 @@ class EnrollmentController extends Controller
     }
 
     /**
+     * Menyetujui bukti pembayaran enrollment berbayar (pending -> active).
+     */
+    public function approve(Enrollment $enrollment)
+    {
+        if ($enrollment->status !== 'pending') {
+            return back()->with('error', 'Hanya pendaftaran berstatus menunggu verifikasi (pending) yang dapat disetujui.');
+        }
+
+        DB::transaction(function () use ($enrollment) {
+            $enrollment->update([
+                'status'           => 'active',
+                'verified_by'      => Auth::id(),
+                'verified_at'      => now(),
+                'rejection_reason' => null,
+            ]);
+
+            if (!$enrollment->progress) {
+                CourseProgress::create([
+                    'enrollment_id'       => $enrollment->id,
+                    'progress_percentage' => 0,
+                    'last_activity_at'    => now(),
+                ]);
+            }
+        });
+
+        return back()->with('success', 'Pembayaran berhasil disetujui. Peserta kini memiliki akses aktif ke pelatihan.');
+    }
+
+    /**
+     * Menolak bukti pembayaran enrollment berbayar (pending -> rejected) beserta alasan.
+     */
+    public function reject(Request $request, Enrollment $enrollment)
+    {
+        if ($enrollment->status !== 'pending') {
+            return back()->with('error', 'Hanya pendaftaran berstatus menunggu verifikasi (pending) yang dapat ditolak.');
+        }
+
+        $validated = $request->validate([
+            'rejection_reason' => ['required', 'string', 'max:1000'],
+        ], [
+            'rejection_reason.required' => 'Alasan penolakan wajib diisi agar peserta dapat memperbaikinya.',
+        ]);
+
+        $enrollment->update([
+            'status'           => 'rejected',
+            'verified_by'      => Auth::id(),
+            'verified_at'      => now(),
+            'rejection_reason' => $validated['rejection_reason'],
+        ]);
+
+        return back()->with('success', 'Pembayaran telah ditolak. Peserta dapat mengunggah ulang bukti pembayaran melalui katalog.');
+    }
+
+    /**
      * Memperbarui status enrollment dan batas waktu akses (access_expires_at).
      */
     public function update(Request $request, Enrollment $enrollment)
     {
         $validated = $request->validate([
-            'status' => ['required', Rule::in(['active', 'completed', 'dropped'])],
+            'status' => ['required', Rule::in(['pending', 'active', 'rejected', 'completed', 'dropped'])],
             'access_mode' => ['required', Rule::in(['unlimited', 'limited'])],
             'access_expires_at' => ['required_if:access_mode,limited', 'nullable', 'date'],
         ], [
@@ -257,7 +324,6 @@ class EnrollmentController extends Controller
 
         return back()->with('success', 'Status kepesertaan dan waktu akses berhasil diperbarui.');
     }
-
 
     /**
      * Mengatur atau memperpanjang waktu akses (access_expires_at) secara massal per pelatihan.
@@ -313,7 +379,6 @@ class EnrollmentController extends Controller
         abort_if($submission->enrollment_id !== $enrollment->id, 404);
 
         DB::transaction(function () use ($submission, $enrollment) {
-            // Hapus lampiran jawaban peserta
             foreach ($submission->attachments as $attachment) {
                 $media = $attachment->media;
                 $attachment->delete();
@@ -323,7 +388,6 @@ class EnrollmentController extends Controller
                 }
             }
 
-            // Hapus lampiran feedback instruktur
             foreach ($submission->feedbackAttachments as $fbAttachment) {
                 $media = $fbAttachment->media;
                 $fbAttachment->delete();
@@ -363,8 +427,7 @@ class EnrollmentController extends Controller
     }
 
     /**
-     * Menghapus seluruh file fisik submission & feedback milik enrollment tertentu
-     * (tanpa menghapus data nilai / riwayat enrollment).
+     * Menghapus seluruh file fisik submission & feedback milik enrollment tertentu.
      */
     public function purgeFiles(Enrollment $enrollment)
     {
@@ -374,12 +437,11 @@ class EnrollmentController extends Controller
             return back()->with('error', 'Tidak ada berkas submission atau feedback yang tersimpan untuk peserta ini.');
         }
 
-        return back()->with('success', "Berhasil membersihkan {$deletedCount} berkas submission & feedback dari penyimpanan.");
+        return back()->with('success', "Berhasil membersihkan {$deletedCount} berkas submission, feedback, & bukti pembayaran.");
     }
 
     /**
-     * Membersihkan file fisik submission & feedback secara massal untuk enrollment
-     * yang masa aksesnya (access_expires_at) sudah kedaluwarsa.
+     * Membersihkan file fisik submission & feedback secara massal untuk enrollment kedaluwarsa.
      */
     public function purgeExpiredFiles(Request $request)
     {
@@ -411,7 +473,8 @@ class EnrollmentController extends Controller
     }
 
     /**
-     * Menghapus data enrollment beserta data dan file fisik submission/kuis terkait,
+     * Menghapus data enrollment beserta data dan file fisik terkait
+     * (submission, feedback, dan bukti pembayaran),
      * namun tetap mempertahankan sertifikat yang sudah terbit (published).
      */
     public function destroy(Enrollment $enrollment)
@@ -419,7 +482,6 @@ class EnrollmentController extends Controller
         $filesToDeleteAfterCommit = [];
 
         DB::transaction(function () use ($enrollment, &$filesToDeleteAfterCommit) {
-            // 1. Hapus lampiran jawaban peserta & lampiran feedback instruktur (beserta record media-nya)
             $submissions = AssignmentSubmission::with(['attachments.media', 'feedbackAttachments.media'])
                 ->where('enrollment_id', $enrollment->id)
                 ->get();
@@ -444,24 +506,18 @@ class EnrollmentController extends Controller
                 }
             }
 
-            // 2. Hapus seluruh record assignment_submissions milik enrollment ini
             AssignmentSubmission::where('enrollment_id', $enrollment->id)->delete();
 
-            // 3. Hapus seluruh detail jawaban kuis (quiz_attempt_questions) lalu quiz_attempts
             $quizAttemptIds = QuizAttempt::where('enrollment_id', $enrollment->id)->pluck('id');
             if ($quizAttemptIds->isNotEmpty()) {
-                \App\Models\QuizAttemptQuestion::whereIn('attempt_id', $quizAttemptIds)->delete();
+                QuizAttemptQuestion::whereIn('attempt_id', $quizAttemptIds)->delete();
                 QuizAttempt::whereIn('id', $quizAttemptIds)->delete();
             }
 
-            // 4. Hapus record riwayat akses materi (material_views) & progres (course_progress)
-            \App\Models\MaterialView::where('enrollment_id', $enrollment->id)->delete();
+            MaterialView::where('enrollment_id', $enrollment->id)->delete();
             CourseProgress::where('enrollment_id', $enrollment->id)->delete();
 
-            // 5. Tangani sertifikat:
-            //    - Jika sudah published: JANGAN dihapus, lepaskan relasi enrollment_id (nullOnDelete)
-            //    - Jika masih draft: hapus record beserta media PDF-nya
-            $certificates = \App\Models\Certificate::where('enrollment_id', $enrollment->id)->get();
+            $certificates = Certificate::where('enrollment_id', $enrollment->id)->get();
             foreach ($certificates as $certificate) {
                 if ($certificate->status === 'published') {
                     $certificate->update(['enrollment_id' => null]);
@@ -469,10 +525,10 @@ class EnrollmentController extends Controller
                 }
 
                 $certMedia = $certificate->certificate_media_id
-                    ? \App\Models\Media::find($certificate->certificate_media_id)
+                    ? Media::find($certificate->certificate_media_id)
                     : null;
                 $signedMedia = $certificate->signed_media_id
-                    ? \App\Models\Media::find($certificate->signed_media_id)
+                    ? Media::find($certificate->signed_media_id)
                     : null;
 
                 $certificate->delete();
@@ -486,11 +542,19 @@ class EnrollmentController extends Controller
                 }
             }
 
-            // 6. Hapus record utama enrollment
+            // Simpan referensi media bukti pembayaran lalu putuskan FK sebelum delete enrollment
+            $paymentProofMedia = $enrollment->payment_proof_media_id
+                ? Media::find($enrollment->payment_proof_media_id)
+                : null;
+
+            $enrollment->update(['payment_proof_media_id' => null]);
             $enrollment->delete();
+
+            if ($paymentProofMedia && $this->detachAndDeleteMediaRecord($paymentProofMedia)) {
+                $filesToDeleteAfterCommit[] = $paymentProofMedia->file_path;
+            }
         });
 
-        // 7. Hapus file fisik dari storage setelah transaksi database sukses (commit)
         foreach (array_unique(array_filter($filesToDeleteAfterCommit)) as $filePath) {
             if (Storage::disk('public')->exists($filePath)) {
                 Storage::disk('public')->delete($filePath);
@@ -502,21 +566,18 @@ class EnrollmentController extends Controller
 
         return redirect()
             ->route('admin.enrollments.index')
-            ->with('success', 'Data enrollment berhasil dihapus. Sertifikat yang sudah terbit (published) tetap dipertahankan.');
+            ->with('success', 'Data enrollment beserta bukti pembayaran berhasil dihapus. Sertifikat yang sudah terbit (published) tetap dipertahankan.');
     }
 
-
-    /**
-     * Menghapus record pada tabel media jika sudah tidak dirujuk oleh tabel manapun.
-     */
-    private function detachAndDeleteMediaRecord(\App\Models\Media $media): bool
+    private function detachAndDeleteMediaRecord(Media $media): bool
     {
-        $stillUsed = \App\Models\SubmissionAttachment::where('media_id', $media->id)->exists()
-            || \App\Models\SubmissionFeedbackAttachment::where('media_id', $media->id)->exists()
-            || \App\Models\AssignmentAttachment::where('media_id', $media->id)->exists()
-            || \App\Models\Certificate::where('certificate_media_id', $media->id)
+        $stillUsed = SubmissionAttachment::where('media_id', $media->id)->exists()
+            || SubmissionFeedbackAttachment::where('media_id', $media->id)->exists()
+            || AssignmentAttachment::where('media_id', $media->id)->exists()
+            || Certificate::where('certificate_media_id', $media->id)
                 ->orWhere('signed_media_id', $media->id)
-                ->exists();
+                ->exists()
+            || Enrollment::where('payment_proof_media_id', $media->id)->exists();
 
         if ($stillUsed) {
             return false;
@@ -527,10 +588,6 @@ class EnrollmentController extends Controller
         return true;
     }
 
-    /**
-     * Helper internal: menghapus seluruh file fisik & record lampiran submission/feedback
-     * milik sebuah enrollment dengan aman (cek referensi media agar tidak menghapus file yang dipakai record lain).
-     */
     private function deleteEnrollmentFiles(Enrollment $enrollment): int
     {
         $deletedFiles = 0;
@@ -539,9 +596,8 @@ class EnrollmentController extends Controller
             ->where('enrollment_id', $enrollment->id)
             ->get();
 
-        DB::transaction(function () use ($submissions, &$deletedFiles) {
+        DB::transaction(function () use ($enrollment, $submissions, &$deletedFiles) {
             foreach ($submissions as $submission) {
-                // 1. Hapus lampiran jawaban peserta
                 foreach ($submission->attachments as $attachment) {
                     $media = $attachment->media;
                     $attachment->delete();
@@ -551,7 +607,6 @@ class EnrollmentController extends Controller
                     }
                 }
 
-                // 2. Hapus lampiran feedback instruktur
                 foreach ($submission->feedbackAttachments as $fbAttachment) {
                     $media = $fbAttachment->media;
                     $fbAttachment->delete();
@@ -561,20 +616,32 @@ class EnrollmentController extends Controller
                     }
                 }
             }
+
+            // Hapus juga foto/file bukti pembayaran pada enrollment ini
+            if ($enrollment->payment_proof_media_id) {
+                $paymentMedia = Media::find($enrollment->payment_proof_media_id);
+                $enrollment->update(['payment_proof_media_id' => null]);
+
+                if ($paymentMedia && $this->deleteMediaIfUnused($paymentMedia)) {
+                    $deletedFiles++;
+                }
+            }
         });
 
         return $deletedFiles;
     }
 
-    /**
-     * Menghapus file dari storage & tabel media hanya jika tidak lagi dirujuk lampiran lain.
-     */
     private function deleteMediaIfUnused($media): bool
     {
-        $stillUsedInSubmissions = \App\Models\SubmissionAttachment::where('media_id', $media->id)->exists();
-        $stillUsedInFeedback = \App\Models\SubmissionFeedbackAttachment::where('media_id', $media->id)->exists();
+        $stillUsed = SubmissionAttachment::where('media_id', $media->id)->exists()
+            || SubmissionFeedbackAttachment::where('media_id', $media->id)->exists()
+            || AssignmentAttachment::where('media_id', $media->id)->exists()
+            || Certificate::where('certificate_media_id', $media->id)
+                ->orWhere('signed_media_id', $media->id)
+                ->exists()
+            || Enrollment::where('payment_proof_media_id', $media->id)->exists();
 
-        if ($stillUsedInSubmissions || $stillUsedInFeedback) {
+        if ($stillUsed) {
             return false;
         }
 
@@ -582,8 +649,13 @@ class EnrollmentController extends Controller
             Storage::disk('public')->delete($media->file_path);
         }
 
+        if ($media->file_path && Storage::disk('local')->exists($media->file_path)) {
+            Storage::disk('local')->delete($media->file_path);
+        }
+
         $media->delete();
 
         return true;
     }
+
 }

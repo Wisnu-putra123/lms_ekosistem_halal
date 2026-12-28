@@ -493,12 +493,12 @@
                         </div>
                     </div>
 
-                    <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 items-start">
+                    <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 items-stretch">
                         @isset($courses)
                             @forelse ($courses as $course)
                                 @php
                                     // Deteksi label kategori dari kolom category (jika ada) atau otomatis dari judul course
-                                    $courseCategory = $course->category ?? null;
+                                    $courseCategory = $course->category_label ?? $course->category ?? null;
                                     if (empty($courseCategory)) {
                                         $titleLower = strtolower($course->title ?? '');
                                         if (str_contains($titleLower, 'bimtek') || str_contains($titleLower, 'bimbingan teknis')) {
@@ -509,6 +509,7 @@
                                             $courseCategory = 'Pelatihan Penyelia Halal';
                                         }
                                     }
+                                    $coursePrice = (float) ($course->price ?? 0);
                                 @endphp
 
                                 <article class="group flex h-full flex-col overflow-hidden rounded-2xl border border-[#28745B]/15 bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:border-[#28745B]/30">
@@ -539,21 +540,34 @@
                                             {{ \Illuminate\Support\Str::limit($course->description ?: 'Informasi program pelatihan akan tersedia melalui halaman course.', 140) }}
                                         </p>
                                         
-                                        <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
-                                            @if (!empty($course->code))
-                                                <span class="inline-flex items-center rounded-md bg-[#F7F5EE] px-2.5 py-1 text-[11px] font-semibold text-[#123F35] border border-[#28745B]/15">
-                                                    {{ $course->code }}
-                                                </span>
-                                            @else
-                                                <span class="text-[11px] font-medium text-slate-400">Kelas Aktif</span>
-                                            @endif
+                                        <div class="mt-6 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                                            <div class="flex flex-wrap items-center gap-1.5">
+                                                @if (!empty($course->code))
+                                                    <span class="inline-flex items-center rounded-md bg-[#F7F5EE] px-2.5 py-1 text-[11px] font-semibold text-[#123F35] border border-[#28745B]/15">
+                                                        {{ $course->code }}
+                                                    </span>
+                                                @else
+                                                    <span class="text-[11px] font-medium text-slate-400">Kelas Aktif</span>
+                                                @endif
+
+                                                {{-- Badge Gratis / Berbayar --}}
+                                                @if ($coursePrice > 0)
+                                                    <span class="inline-flex items-center rounded-md bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-800 border border-amber-200">
+                                                        Rp {{ number_format($coursePrice, 0, ',', '.') }}
+                                                    </span>
+                                                @else
+                                                    <span class="inline-flex items-center rounded-md bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 border border-emerald-200">
+                                                        Gratis
+                                                    </span>
+                                                @endif
+                                            </div>
 
                                             @auth
-                                                <a href="{{ route('home') }}" class="inline-flex items-center gap-1.5 text-xs font-bold text-[#28745B] hover:text-[#123F35] transition">
+                                                <a href="{{ route('home') }}" class="inline-flex shrink-0 items-center gap-1.5 text-xs font-bold text-[#28745B] hover:text-[#123F35] transition">
                                                     Masuk Kelas <span aria-hidden="true">→</span>
                                                 </a>
                                             @else
-                                                <a href="{{ route('login') }}" class="inline-flex items-center gap-1.5 text-xs font-bold text-[#28745B] hover:text-[#123F35] transition">
+                                                <a href="{{ route('login') }}" class="inline-flex shrink-0 items-center gap-1.5 text-xs font-bold text-[#28745B] hover:text-[#123F35] transition">
                                                     Daftar / Masuk <span aria-hidden="true">→</span>
                                                 </a>
                                             @endauth
