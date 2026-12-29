@@ -21,7 +21,13 @@ class CertificateHelper
      */
     public static function issueCertificate(int $enrollmentId): ?Certificate
     {
-        $enrollment = Enrollment::with(['course.certificateBackground', 'user', 'certificate'])->find($enrollmentId);
+        // Di method issueCertificate()
+        $enrollment = Enrollment::with([
+            'course.certificateBackground',
+            'course.certificateCompetencyBackground',
+            'user',
+            'certificate',
+        ])->find($enrollmentId);
 
         if (!$enrollment) {
             return null;
@@ -177,9 +183,11 @@ class CertificateHelper
      */
     public static function renderCertificatePdf(Certificate $certificate): void
     {
+
         $certificate->load([
             'enrollment.user',
             'enrollment.course.certificateBackground',
+            'enrollment.course.certificateCompetencyBackground',
             'media',
             'signedMedia',
         ]);
@@ -213,6 +221,11 @@ class CertificateHelper
             $bgPath = Storage::disk('public')->path($course->certificateBackground->file_path);
         }
 
+        $competencyBgPath = null;
+        if ($course?->certificateCompetencyBackground && Storage::disk('public')->exists($course->certificateCompetencyBackground->file_path)) {
+            $competencyBgPath = Storage::disk('public')->path($course->certificateCompetencyBackground->file_path);
+        }
+
         // 3. Gunakan kolom snapshot/arsip sebagai sumber utama (fallback ke relasi jika data lama kosong)
         $studentName = $certificate->participant_name ?? $user?->name ?? 'Peserta';
         $courseTitle = $certificate->course_title ?? $course?->title ?? 'Pelatihan';
@@ -225,6 +238,7 @@ class CertificateHelper
             'issuedDate'         => $certificate->issued_at ? $certificate->issued_at->format('d F Y') : now()->format('d F Y'),
             'verificationCode'   => $certificate->verification_code,
             'bgPath'             => $bgPath,
+            'competencyBgPath'   => $competencyBgPath,
             'finalScore'         => $certificate->final_score,
             'competencySnapshot' => $certificate->competency_snapshot ?? [],
         ];

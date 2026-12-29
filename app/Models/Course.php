@@ -18,6 +18,7 @@ class Course extends Model
         'description',
         'thumbnail_media_id',
         'certificate_bg_media_id',
+        'certificate_competency_bg_media_id',
         'enrollment_key',
         'is_paid',
         'price',
@@ -92,11 +93,19 @@ class Course extends Model
     }
 
     /**
-     * Relasi ke media background sertifikat.
+     * Relasi ke media background sertifikat (halaman awal).
      */
     public function certificateBackground()
     {
         return $this->belongsTo(Media::class, 'certificate_bg_media_id');
+    }
+
+    /**
+     * Relasi ke media background sertifikat (halaman kompetensi).
+     */
+    public function certificateCompetencyBackground()
+    {
+        return $this->belongsTo(Media::class, 'certificate_competency_bg_media_id');
     }
 
     /**

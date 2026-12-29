@@ -76,11 +76,14 @@ class CourseController extends Controller
     }
 
     /**
-     * Simpan data pelatihan baru beserta thumbnail, background sertifikat (wajib), dan assign instruktur.
+     * Simpan data pelatihan baru beserta thumbnail, background sertifikat (utama & kompetensi), dan assign instruktur.
      */
     public function store(Request $request)
     {
         $bgField = $request->hasFile('certificate_background') ? 'certificate_background' : 'certificate_bg';
+        $compBgField = $request->hasFile('certificate_competency_background')
+            ? 'certificate_competency_background'
+            : 'certificate_competency_bg';
         $isPaid = $request->boolean('is_paid');
 
         $validated = $request->validate([
@@ -96,6 +99,7 @@ class CourseController extends Controller
             'instructors.*'  => ['exists:users,id'],
             'thumbnail'      => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             $bgField         => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            $compBgField     => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ], [
             'title.required'          => 'Judul pelatihan wajib diisi.',
             'code.required'           => 'Kode pelatihan wajib diisi.',
@@ -112,9 +116,12 @@ class CourseController extends Controller
             "{$bgField}.image"        => 'Background sertifikat harus berupa gambar.',
             "{$bgField}.mimes"        => 'Format background sertifikat harus JPG, JPEG, PNG, atau WEBP.',
             "{$bgField}.max"          => 'Ukuran background sertifikat maksimal 5MB.',
+            "{$compBgField}.image"    => 'Background kompetensi sertifikat harus berupa gambar.',
+            "{$compBgField}.mimes"    => 'Format background kompetensi sertifikat harus JPG, JPEG, PNG, atau WEBP.',
+            "{$compBgField}.max"      => 'Ukuran background kompetensi sertifikat maksimal 5MB.',
         ]);
 
-        DB::transaction(function () use ($request, $validated, $bgField, $isPaid) {
+        DB::transaction(function () use ($request, $validated, $bgField, $compBgField, $isPaid) {
             $thumbnailMediaId = null;
             if ($request->hasFile('thumbnail')) {
                 $thumbnailMediaId = $this->uploadCourseMedia(
@@ -131,18 +138,27 @@ class CourseController extends Controller
                 )->id;
             }
 
+            $certificateCompetencyBgMediaId = null;
+            if ($request->hasFile($compBgField)) {
+                $certificateCompetencyBgMediaId = $this->uploadCourseMedia(
+                    $request->file($compBgField),
+                    'courses/certificate_competency_backgrounds'
+                )->id;
+            }
+
             $course = Course::create([
-                'title'                   => $validated['title'],
-                'code'                    => strtoupper(trim($validated['code'])),
-                'category'                => $validated['category'],
-                'description'             => $validated['description'] ?? null,
-                'thumbnail_media_id'      => $thumbnailMediaId,
-                'certificate_bg_media_id' => $certificateBgMediaId,
-                'enrollment_key'          => !empty($validated['enrollment_key']) ? strtoupper(trim($validated['enrollment_key'])) : Course::generateEnrollmentKey(),
-                'is_paid'                 => $isPaid,
-                'price'                   => $isPaid ? (float) $validated['price'] : 0,
-                'status'                  => $validated['status'],
-                'created_by'              => Auth::id(),
+                'title'                              => $validated['title'],
+                'code'                               => strtoupper(trim($validated['code'])),
+                'category'                           => $validated['category'],
+                'description'                        => $validated['description'] ?? null,
+                'thumbnail_media_id'                 => $thumbnailMediaId,
+                'certificate_bg_media_id'            => $certificateBgMediaId,
+                'certificate_competency_bg_media_id' => $certificateCompetencyBgMediaId,
+                'enrollment_key'                     => !empty($validated['enrollment_key']) ? strtoupper(trim($validated['enrollment_key'])) : Course::generateEnrollmentKey(),
+                'is_paid'                            => $isPaid,
+                'price'                              => $isPaid ? (float) $validated['price'] : 0,
+                'status'                             => $validated['status'],
+                'created_by'                         => Auth::id(),
             ]);
 
             // Assign instruktur ke pivot course_instructors
@@ -166,6 +182,7 @@ class CourseController extends Controller
             'instructors',
             'thumbnail',
             'certificateBackground',
+            'certificateCompetencyBackground',
             'meetings' => function ($q) {
                 $q->orderBy('meeting_number')
                   ->withCount(['materials', 'assignments']);
@@ -185,7 +202,12 @@ class CourseController extends Controller
      */
     public function edit(Course $course)
     {
-        $course->load(['instructors', 'thumbnail', 'certificateBackground']);
+        $course->load([
+            'instructors',
+            'thumbnail',
+            'certificateBackground',
+            'certificateCompetencyBackground',
+        ]);
         $teachers = User::where('role', 'teacher')->orderBy('name')->get();
         $assignedInstructorIds = $course->instructors->pluck('id')->toArray();
 
@@ -200,6 +222,9 @@ class CourseController extends Controller
         $bgField = $request->hasFile('certificate_background') || $request->exists('certificate_background')
             ? 'certificate_background'
             : 'certificate_bg';
+        $compBgField = $request->hasFile('certificate_competency_background') || $request->exists('certificate_competency_background')
+            ? 'certificate_competency_background'
+            : 'certificate_competency_bg';
         $isPaid = $request->boolean('is_paid');
 
         $validated = $request->validate([
@@ -221,6 +246,7 @@ class CourseController extends Controller
                 'mimes:jpg,jpeg,png,webp',
                 'max:5120',
             ],
+            $compBgField       => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ], [
             'title.required'          => 'Judul pelatihan wajib diisi.',
             'code.required'           => 'Kode pelatihan wajib diisi.',
@@ -237,9 +263,12 @@ class CourseController extends Controller
             "{$bgField}.image"        => 'Background sertifikat harus berupa gambar.',
             "{$bgField}.mimes"        => 'Format background sertifikat harus JPG, JPEG, PNG, atau WEBP.',
             "{$bgField}.max"          => 'Ukuran background sertifikat maksimal 5MB.',
+            "{$compBgField}.image"    => 'Background kompetensi sertifikat harus berupa gambar.',
+            "{$compBgField}.mimes"    => 'Format background kompetensi sertifikat harus JPG, JPEG, PNG, atau WEBP.',
+            "{$compBgField}.max"      => 'Ukuran background kompetensi sertifikat maksimal 5MB.',
         ]);
 
-        DB::transaction(function () use ($request, $validated, $course, $bgField, $isPaid) {
+        DB::transaction(function () use ($request, $validated, $course, $bgField, $compBgField, $isPaid) {
             $thumbnailMediaId = $course->thumbnail_media_id;
 
             // 1. Jika mengunggah thumbnail baru
@@ -266,7 +295,7 @@ class CourseController extends Controller
                 $thumbnailMediaId = null;
             }
 
-            // 3. Jika mengganti template background sertifikat
+            // 3. Jika mengganti template background sertifikat (halaman awal)
             $certificateBgMediaId = $course->certificate_bg_media_id;
             if ($request->hasFile($bgField)) {
                 $oldCertificateBg = $course->certificateBackground;
@@ -282,17 +311,34 @@ class CourseController extends Controller
                 }
             }
 
+            // 4. Jika mengganti template background sertifikat (halaman kompetensi)
+            $certificateCompetencyBgMediaId = $course->certificate_competency_bg_media_id;
+            if ($request->hasFile($compBgField)) {
+                $oldCompetencyBg = $course->certificateCompetencyBackground;
+                $certificateCompetencyBgMediaId = $this->uploadCourseMedia(
+                    $request->file($compBgField),
+                    'courses/certificate_competency_backgrounds'
+                )->id;
+
+                if ($oldCompetencyBg) {
+                    $course->update(['certificate_competency_bg_media_id' => $certificateCompetencyBgMediaId]);
+                    Storage::disk('public')->delete($oldCompetencyBg->file_path);
+                    $oldCompetencyBg->delete();
+                }
+            }
+
             $course->update([
-                'title'                   => $validated['title'],
-                'code'                    => strtoupper(trim($validated['code'])),
-                'category'                => $validated['category'],
-                'description'             => $validated['description'] ?? null,
-                'thumbnail_media_id'      => $thumbnailMediaId,
-                'certificate_bg_media_id' => $certificateBgMediaId,
-                'enrollment_key'          => !empty($validated['enrollment_key']) ? strtoupper(trim($validated['enrollment_key'])) : $course->enrollment_key,
-                'is_paid'                 => $isPaid,
-                'price'                   => $isPaid ? (float) $validated['price'] : 0,
-                'status'                  => $validated['status'],
+                'title'                              => $validated['title'],
+                'code'                               => strtoupper(trim($validated['code'])),
+                'category'                           => $validated['category'],
+                'description'                        => $validated['description'] ?? null,
+                'thumbnail_media_id'                 => $thumbnailMediaId,
+                'certificate_bg_media_id'            => $certificateBgMediaId,
+                'certificate_competency_bg_media_id' => $certificateCompetencyBgMediaId,
+                'enrollment_key'                     => !empty($validated['enrollment_key']) ? strtoupper(trim($validated['enrollment_key'])) : $course->enrollment_key,
+                'is_paid'                            => $isPaid,
+                'price'                              => $isPaid ? (float) $validated['price'] : 0,
+                'status'                             => $validated['status'],
             ]);
 
             // Sinkronisasi instruktur
@@ -334,6 +380,7 @@ class CourseController extends Controller
         DB::transaction(function () use ($course) {
             $thumbnail = $course->thumbnail;
             $certificateBg = $course->certificateBackground;
+            $certificateCompetencyBg = $course->certificateCompetencyBackground;
 
             $course->instructors()->detach();
             $course->delete();
@@ -346,6 +393,11 @@ class CourseController extends Controller
             if ($certificateBg) {
                 Storage::disk('public')->delete($certificateBg->file_path);
                 $certificateBg->delete();
+            }
+
+            if ($certificateCompetencyBg) {
+                Storage::disk('public')->delete($certificateCompetencyBg->file_path);
+                $certificateCompetencyBg->delete();
             }
         });
 

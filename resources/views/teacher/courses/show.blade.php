@@ -174,23 +174,44 @@
                 </div>
 
                 <!-- Certificate Background Box -->
-                <div class="p-3 bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl space-y-1">
+                <div class="p-3 bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl space-y-2">
                     <div class="text-[11px] font-medium text-emerald-100">Latar Sertifikat:</div>
-                    @if($course->certificateBackground)
-                        <div class="flex items-center justify-between">
-                            <span class="text-xs font-semibold text-[#E7C982] flex items-center">
-                                <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
-                                </svg>
-                                Custom Image
-                            </span>
-                            <a href="{{ asset('storage/' . $course->certificateBackground->file_path) }}" target="_blank" class="text-[10px] text-white hover:underline font-bold bg-white/10 px-2 py-0.5 rounded-md border border-white/20">Lihat</a>
-                        </div>
-                    @else
-                        <div class="text-xs font-semibold text-emerald-100/70">
-                            Default (HTML/CSS)
-                        </div>
-                    @endif
+
+                    <!-- Halaman Awal -->
+                    <div class="flex items-center justify-between gap-2 text-xs">
+                        <span class="text-emerald-100/90 text-[11px]">Halaman Awal</span>
+                        @if($course->certificateBackground)
+                            <div class="flex items-center gap-2">
+                                <span class="font-semibold text-[#E7C982] flex items-center text-[11px]">
+                                    <svg class="w-3.5 h-3.5 mr-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                                    </svg>
+                                    Custom
+                                </span>
+                                <a href="{{ asset('storage/' . $course->certificateBackground->file_path) }}" target="_blank" class="text-[10px] text-white hover:underline font-bold bg-white/10 px-2 py-0.5 rounded-md border border-white/20">Lihat</a>
+                            </div>
+                        @else
+                            <span class="text-[11px] font-semibold text-emerald-100/70">Default</span>
+                        @endif
+                    </div>
+
+                    <!-- Halaman Kompetensi -->
+                    <div class="flex items-center justify-between gap-2 text-xs pt-1.5 border-t border-white/15">
+                        <span class="text-emerald-100/90 text-[11px]">Kompetensi</span>
+                        @if($course->certificateCompetencyBackground)
+                            <div class="flex items-center gap-2">
+                                <span class="font-semibold text-[#E7C982] flex items-center text-[11px]">
+                                    <svg class="w-3.5 h-3.5 mr-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                                    </svg>
+                                    Custom
+                                </span>
+                                <a href="{{ asset('storage/' . $course->certificateCompetencyBackground->file_path) }}" target="_blank" class="text-[10px] text-white hover:underline font-bold bg-white/10 px-2 py-0.5 rounded-md border border-white/20">Lihat</a>
+                            </div>
+                        @else
+                            <span class="text-[11px] font-semibold text-emerald-100/70">Default</span>
+                        @endif
+                    </div>
                 </div>
 
             </div>
