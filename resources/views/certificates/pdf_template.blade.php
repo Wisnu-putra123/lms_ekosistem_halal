@@ -26,7 +26,7 @@
             overflow: hidden;
         }
 
-        /* Background hanya untuk Halaman 1 */
+        /* Background untuk Halaman 1 & Halaman 2 */
         .bg-container {
             position: absolute;
             top: 0;
@@ -90,7 +90,7 @@
         /* Area Footer Kiri & Kanan */
         .footer-left {
             position: absolute;
-            bottom: 62px;
+            bottom: 50px;
             left: 110px;
             text-align: left;
             font-size: 11px;
@@ -98,7 +98,7 @@
         }
         .footer-right {
             position: absolute;
-            bottom: 62px;
+            bottom: 50px;
             right: 110px;
             text-align: right;
             font-size: 11px;
@@ -139,9 +139,14 @@
         .page-back {
             page-break-before: always;
             position: relative;
-            background-color: #ffffff;
+            width: 297mm;
+            height: 209.5mm; /* Menyamakan ukuran A4 landscape agar background pas */
+            overflow: hidden;
+        }
+        .back-content {
+            position: relative;
             padding: 50px 70px 80px 70px;
-            min-height: 185mm; /* Aman di dalam tinggi A4 landscape */
+            z-index: 1;
         }
         .back-header {
             border-bottom: 2px solid #123F35;
@@ -185,6 +190,7 @@
             table-layout: fixed; /* Wajib di DomPDF agar kolom tidak melebar keluar halaman */
             font-size: 11px;
             margin-top: 8px;
+            background-color: rgba(255, 255, 255, 0.92);
         }
         .comp-table th {
             background-color: #123F35;
@@ -201,7 +207,7 @@
             word-wrap: break-word;
         }
         .comp-table tr:nth-child(even) td {
-            background-color: #f8fafc;
+            background-color: rgba(248, 250, 252, 0.92);
         }
         .text-center {
             text-align: center !important;
@@ -210,7 +216,7 @@
             text-align: right !important;
         }
         .summary-row td {
-            background-color: #f1f5f9 !important;
+            background-color: rgba(241, 245, 249, 0.96) !important;
             font-weight: bold;
             color: #123F35;
             font-size: 12px;
@@ -220,7 +226,7 @@
             color: #15803d;
         }
         .back-footer {
-            position: fixed;
+            position: absolute;
             bottom: 35px;
             left: 70px;
             right: 70px;
@@ -228,6 +234,7 @@
             color: #64748b;
             border-top: 1px solid #e2e8f0;
             padding-top: 8px;
+            z-index: 1;
         }
     </style>
 </head>
@@ -266,58 +273,66 @@
     <!-- HALAMAN 2: DAFTAR UNIT KOMPETENSI (DARI SNAPSHOT) -->
     @if(!empty($competencySnapshot) && count($competencySnapshot) > 0)
         <div class="page-back">
-            <div class="back-header">
-                <h2 class="back-title">Daftar Unit Kompetensi</h2>
-                <p class="back-subtitle">Lampiran Resmi Sertifikat Kelulusan &bull; LPP-JPH Universitas Telkom</p>
-            </div>
+            @if(!empty($competencyBgPath))
+                <div class="bg-container">
+                    <img src="file://{{ $competencyBgPath }}" alt="Template Background Kompetensi">
+                </div>
+            @endif
 
-            <table class="meta-table">
-                <tr>
-                    <td class="meta-label">Nama Peserta</td>
-                    <td class="meta-value">: {{ $studentName }}</td>
-                </tr>
-                <tr>
-                    <td class="meta-label">Nomor Sertifikat</td>
-                    <td class="meta-value">: {{ $certificateNumber }}</td>
-                </tr>
-                <tr>
-                    <td class="meta-label">Program Pelatihan</td>
-                    <td class="meta-value">: {{ $courseTitle }}</td>
-                </tr>
-            </table>
+            <div class="back-content">
+                <div class="back-header">
+                    <h2 class="back-title">Daftar Unit Kompetensi</h2>
+                    <p class="back-subtitle">Lampiran Resmi Sertifikat Kelulusan &bull; LPP-JPH Universitas Telkom</p>
+                </div>
 
-            <table class="comp-table">
-                <thead>
+                <table class="meta-table">
                     <tr>
-                        <th style="width: 7%;" class="text-center">No</th>
-                        <th style="width: 58%;">Unit / Modul Kompetensi</th>
-                        <th style="width: 17%;" class="text-center">Nilai Rata-rata</th>
-                        <th style="width: 18%;" class="text-center">Status Kompetensi</th>
+                        <td class="meta-label">Nama Peserta</td>
+                        <td class="meta-value">: {{ $studentName }}</td>
                     </tr>
-                </thead>
-                <tbody>
-                    @foreach($competencySnapshot as $index => $unit)
+                    <tr>
+                        <td class="meta-label">Nomor Sertifikat</td>
+                        <td class="meta-value">: {{ $certificateNumber }}</td>
+                    </tr>
+                    <tr>
+                        <td class="meta-label">Program Pelatihan</td>
+                        <td class="meta-value">: {{ $courseTitle }}</td>
+                    </tr>
+                </table>
+
+                <table class="comp-table">
+                    <thead>
                         <tr>
-                            <td class="text-center">{{ $index + 1 }}</td>
-                            <td>
-                                @if(!empty($unit['meeting_number']))
-                                    <strong>Pertemuan {{ $unit['meeting_number'] }}:</strong>
-                                @endif
-                                {{ $unit['unit_title'] ?? '-' }}
-                            </td>
-                            <td class="text-center">{{ number_format((float) ($unit['average_score'] ?? 0), 2) }}</td>
-                            <td class="text-center">
-                                <span class="status-badge">{{ $unit['status'] ?? 'Kompeten' }}</span>
-                            </td>
+                            <th style="width: 7%;" class="text-center">No</th>
+                            <th style="width: 58%;">Unit / Modul Kompetensi</th>
+                            <th style="width: 17%;" class="text-center">Nilai Rata-rata</th>
+                            <th style="width: 18%;" class="text-center">Status Kompetensi</th>
                         </tr>
-                    @endforeach
-                    <tr class="summary-row">
-                        <td colspan="2" class="text-right">Nilai Akhir Kumulatif</td>
-                        <td class="text-center">{{ number_format((float) ($finalScore ?? 0), 2) }}</td>
-                        <td class="text-center">LULUS</td>
-                    </tr>
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        @foreach($competencySnapshot as $index => $unit)
+                            <tr>
+                                <td class="text-center">{{ $index + 1 }}</td>
+                                <td>
+                                    @if(!empty($unit['meeting_number']))
+                                        <strong>Pertemuan {{ $unit['meeting_number'] }}:</strong>
+                                    @endif
+                                    {{ $unit['unit_title'] ?? '-' }}
+                                </td>
+                                <td class="text-center">{{ number_format((float) ($unit['average_score'] ?? 0), 2) }}</td>
+                                <td class="text-center">
+                                    <span class="status-badge">{{ $unit['status'] ?? 'Kompeten' }}</span>
+                                </td>
+                            </tr>
+                        @endforeach
+                        <tr class="summary-row">
+                            <td colspan="2" class="text-right">Nilai Akhir Kumulatif</td>
+                            <td class="text-center">{{ number_format((float) ($finalScore ?? 0), 2) }}</td>
+                            <td class="text-center">LULUS</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
 
             <div class="back-footer">
                 Dokumen lampiran ini dicetak dari arsip nilai permanen sistem LMS LPP-JPH Universitas Telkom. Kode Verifikasi: <strong>{{ $verificationCode }}</strong> &bull; Diterbitkan: {{ $issuedDate }}.

@@ -27,7 +27,7 @@ class CourseController extends Controller
         }
 
         // 1. SECTION 1: Semua course (draft/published/archived) yang diampu oleh Teacher saat ini
-        $myCourses = Course::with(['thumbnail', 'certificateBackground', 'creator', 'instructors'])
+        $myCourses = Course::with(['thumbnail', 'certificateBackground', 'certificateCompetencyBackground', 'creator', 'instructors'])
             ->where(function ($query) use ($userId) {
                 $query->where('created_by', $userId)
                     ->orWhereHas('instructors', function ($q) use ($userId) {
@@ -108,6 +108,7 @@ class CourseController extends Controller
             'status' => ['required', Rule::in(['draft', 'published', 'archived'])],
             'thumbnail' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
             'certificate_background' => ['required', 'image', 'mimes:jpeg,png,jpg,webp', 'max:3072'],
+            'certificate_competency_background' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:3072'],
             'instructors' => ['nullable', 'array'],
             'instructors.*' => ['exists:users,id'],
         ], [
@@ -128,10 +129,13 @@ class CourseController extends Controller
             'certificate_background.required' => 'Template background sertifikat wajib diunggah.',
             'certificate_background.image' => 'Background sertifikat harus berupa gambar.',
             'certificate_background.max' => 'Ukuran background sertifikat maksimal 3MB.',
+            'certificate_competency_background.image' => 'Background kompetensi sertifikat harus berupa gambar.',
+            'certificate_competency_background.max' => 'Ukuran background kompetensi sertifikat maksimal 3MB.',
         ]);
 
         $thumbnailMediaId = null;
         $certificateBgMediaId = null;
+        $certificateCompetencyBgMediaId = null;
 
         if ($request->hasFile('thumbnail')) {
             $file = $request->file('thumbnail');
@@ -165,6 +169,22 @@ class CourseController extends Controller
             $certificateBgMediaId = $media->id;
         }
 
+        if ($request->hasFile('certificate_competency_background')) {
+            $file = $request->file('certificate_competency_background');
+            $path = $file->store('certificate_competency_backgrounds', 'public');
+
+            $media = Media::create([
+                'type' => 'image',
+                'file_name' => $file->getClientOriginalName(),
+                'file_path' => $path,
+                'mime_type' => $file->getMimeType(),
+                'file_size' => $file->getSize(),
+                'uploaded_by' => Auth::id(),
+            ]);
+
+            $certificateCompetencyBgMediaId = $media->id;
+        }
+
         $course = Course::create([
             'title' => $validated['title'],
             'code' => strtoupper($validated['code']),
@@ -172,6 +192,7 @@ class CourseController extends Controller
             'description' => $validated['description'] ?? null,
             'thumbnail_media_id' => $thumbnailMediaId,
             'certificate_bg_media_id' => $certificateBgMediaId,
+            'certificate_competency_bg_media_id' => $certificateCompetencyBgMediaId,
             'enrollment_key' => strtoupper($validated['enrollment_key']),
             'is_paid' => $isPaid,
             'price' => $isPaid ? (float) $validated['price'] : 0,
@@ -200,7 +221,7 @@ class CourseController extends Controller
             abort(403, 'Kursus ini belum dipublikasikan dan tidak Anda ampu.');
         }
 
-        $course->load(['meetings', 'thumbnail', 'certificateBackground', 'instructors']);
+        $course->load(['meetings', 'thumbnail', 'certificateBackground', 'certificateCompetencyBackground', 'instructors']);
         return view('teacher.courses.show', compact('course'));
     }
 
@@ -240,6 +261,7 @@ class CourseController extends Controller
                 'mimes:jpeg,png,jpg,webp',
                 'max:3072',
             ],
+            'certificate_competency_background' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:3072'],
             'instructors' => ['nullable', 'array'],
             'instructors.*' => ['exists:users,id'],
         ], [
@@ -260,10 +282,13 @@ class CourseController extends Controller
             'certificate_background.required' => 'Template background sertifikat wajib diunggah.',
             'certificate_background.image' => 'Background sertifikat harus berupa gambar.',
             'certificate_background.max' => 'Ukuran background sertifikat maksimal 3MB.',
+            'certificate_competency_background.image' => 'Background kompetensi sertifikat harus berupa gambar.',
+            'certificate_competency_background.max' => 'Ukuran background kompetensi sertifikat maksimal 3MB.',
         ]);
 
         $thumbnailMediaId = $course->thumbnail_media_id;
         $certificateBgMediaId = $course->certificate_bg_media_id;
+        $certificateCompetencyBgMediaId = $course->certificate_competency_bg_media_id;
 
         if ($request->hasFile('thumbnail')) {
             if ($course->thumbnail) {
@@ -318,6 +343,29 @@ class CourseController extends Controller
             $certificateBgMediaId = $media->id;
         }
 
+        if ($request->hasFile('certificate_competency_background')) {
+            if ($course->certificateCompetencyBackground) {
+                Storage::disk('public')->delete($course->certificateCompetencyBackground->file_path);
+                $oldCompBg = $course->certificateCompetencyBackground;
+                $course->update(['certificate_competency_bg_media_id' => null]);
+                $oldCompBg->delete();
+            }
+
+            $file = $request->file('certificate_competency_background');
+            $path = $file->store('certificate_competency_backgrounds', 'public');
+
+            $media = Media::create([
+                'type' => 'image',
+                'file_name' => $file->getClientOriginalName(),
+                'file_path' => $path,
+                'mime_type' => $file->getMimeType(),
+                'file_size' => $file->getSize(),
+                'uploaded_by' => Auth::id(),
+            ]);
+
+            $certificateCompetencyBgMediaId = $media->id;
+        }
+
         $course->update([
             'title' => $validated['title'],
             'code' => strtoupper($validated['code']),
@@ -325,6 +373,7 @@ class CourseController extends Controller
             'description' => $validated['description'] ?? null,
             'thumbnail_media_id' => $thumbnailMediaId,
             'certificate_bg_media_id' => $certificateBgMediaId,
+            'certificate_competency_bg_media_id' => $certificateCompetencyBgMediaId,
             'enrollment_key' => strtoupper($validated['enrollment_key']),
             'is_paid' => $isPaid,
             'price' => $isPaid ? (float) $validated['price'] : 0,
@@ -377,6 +426,7 @@ class CourseController extends Controller
         DB::transaction(function () use ($course) {
             $thumbnail = $course->thumbnail;
             $certificateBg = $course->certificateBackground;
+            $certificateCompetencyBg = $course->certificateCompetencyBackground;
 
             $course->instructors()->detach();
             $course->delete();
@@ -389,6 +439,11 @@ class CourseController extends Controller
             if ($certificateBg) {
                 Storage::disk('public')->delete($certificateBg->file_path);
                 $certificateBg->delete();
+            }
+
+            if ($certificateCompetencyBg) {
+                Storage::disk('public')->delete($certificateCompetencyBg->file_path);
+                $certificateCompetencyBg->delete();
             }
         });
 

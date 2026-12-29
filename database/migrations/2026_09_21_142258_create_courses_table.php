@@ -19,6 +19,7 @@ return new class extends Migration
             $table->text('description')->nullable();
             $table->foreignId('thumbnail_media_id')->nullable()->constrained('media')->nullOnDelete();
             $table->foreignId('certificate_bg_media_id')->nullable()->constrained('media')->nullOnDelete();
+            $table->foreignId('certificate_competency_bg_media_id')->nullable()->constrained('media')->nullOnDelete();
             $table->string('enrollment_key', 100)->unique();
             $table->boolean('is_paid')->default(false);
             $table->decimal('price', 12, 2)->default(0);

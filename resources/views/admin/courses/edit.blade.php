@@ -114,7 +114,7 @@
                         </span>
                         <input type="number" id="price" name="price"
                                value="{{ old('price', (int) $course->price) }}"
-                               min="1" step="1000" placeholder="150000"
+                               min="1" placeholder="150000"
                                :disabled="!isPaid"
                                :required="isPaid"
                                class="w-full pl-10 pr-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-bold text-[#123F35] focus:outline-none focus:ring-2 focus:ring-[#28745B] disabled:bg-slate-100 disabled:text-slate-400 transition">
@@ -175,38 +175,76 @@
                 @enderror
             </div>
 
-            <!-- Upload Template Background Sertifikat (Wajib) -->
-            <div class="p-4 bg-[#F7F5EE] rounded-2xl border border-slate-300 space-y-2.5">
-                <label for="certificate_bg" class="block text-xs font-bold text-[#123F35] flex items-center space-x-1.5">
+            <!-- Upload Template Background Sertifikat (Halaman Awal & Kompetensi - Wajib) -->
+            <div class="p-4 bg-[#F7F5EE] rounded-2xl border border-slate-300 space-y-4">
+                <div class="flex items-center space-x-1.5 border-b border-slate-300/70 pb-2">
                     <svg class="w-4 h-4 text-[#28745B]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"/>
                     </svg>
-                    <span>Template Background Sertifikat <span class="text-red-500">*</span></span>
-                </label>
+                    <span class="text-xs font-bold text-[#123F35]">Template Background Sertifikat <span class="text-red-500">*</span></span>
+                </div>
 
-                @if($course->certificateBackground)
-                    <div class="flex items-center space-x-3 p-2.5 bg-white rounded-xl border border-slate-300">
-                        <img src="{{ asset('storage/' . $course->certificateBackground->file_path) }}" alt="Background sertifikat saat ini"
-                             class="w-16 h-12 rounded-lg object-cover border border-slate-300 flex-shrink-0">
-                        <div class="min-w-0 text-[11px]">
-                            <p class="font-bold text-[#123F35] truncate">{{ $course->certificateBackground->file_name }}</p>
-                            <p class="text-slate-500">Template background aktif. Unggah file baru untuk menggantinya.</p>
+                <!-- Background Halaman Awal -->
+                <div class="space-y-2">
+                    <label for="certificate_bg" class="block text-xs font-bold text-[#123F35]">
+                        Background Halaman Awal <span class="text-red-500">*</span>
+                    </label>
+
+                    @if($course->certificateBackground)
+                        <div class="flex items-center space-x-3 p-2.5 bg-white rounded-xl border border-slate-300">
+                            <img src="{{ asset('storage/' . $course->certificateBackground->file_path) }}" alt="Background sertifikat saat ini"
+                                 class="w-16 h-12 rounded-lg object-cover border border-slate-300 flex-shrink-0">
+                            <div class="min-w-0 text-[11px]">
+                                <p class="font-bold text-[#123F35] truncate">{{ $course->certificateBackground->file_name }}</p>
+                                <p class="text-slate-500">Template background aktif. Unggah file baru untuk menggantinya.</p>
+                            </div>
                         </div>
-                    </div>
-                @else
-                    <p class="text-xs text-red-600 font-medium">Belum ada template background sertifikat. Wajib mengunggah gambar background sertifikat.</p>
-                @endif
+                    @else
+                        <p class="text-xs text-red-600 font-medium">Belum ada template background halaman awal. Wajib mengunggah gambar background sertifikat.</p>
+                    @endif
 
-                <input type="file" id="certificate_bg" name="certificate_bg" accept="image/jpeg,image/png,image/jpg,image/webp"
-                       {{ $course->certificateBackground ? '' : 'required' }}
-                       class="w-full text-xs text-slate-500 file:mr-4 file:py-2 py-1 px-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-[#28745B]/20 file:text-[#123F35] hover:file:bg-[#28745B]/30 bg-white border border-slate-300 rounded-xl cursor-pointer">
-                <p class="text-[11px] text-slate-500">
-                    {{ $course->certificateBackground ? 'Biarkan kosong jika tidak ingin mengganti template background sertifikat saat ini.' : 'Wajib mengunggah template gambar background sertifikat landscape A4 (JPG, PNG, WEBP, maks. 5MB).' }}
-                </p>
-                @error('certificate_bg')
-                    <p class="text-xs text-red-600 mt-1 font-medium">{{ $message }}</p>
-                @enderror
+                    <input type="file" id="certificate_bg" name="certificate_bg" accept="image/jpeg,image/png,image/jpg,image/webp"
+                           {{ $course->certificateBackground ? '' : 'required' }}
+                           class="w-full text-xs text-slate-500 file:mr-4 file:py-2 py-1 px-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-[#28745B]/20 file:text-[#123F35] hover:file:bg-[#28745B]/30 bg-white border border-slate-300 rounded-xl cursor-pointer">
+                    <p class="text-[11px] text-slate-500">
+                        {{ $course->certificateBackground ? 'Biarkan kosong jika tidak ingin mengganti template background halaman awal saat ini.' : 'Wajib mengunggah template gambar background halaman awal landscape A4 (JPG, PNG, WEBP, maks. 5MB).' }}
+                    </p>
+                    @error('certificate_bg')
+                        <p class="text-xs text-red-600 mt-1 font-medium">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <!-- Background Halaman Kompetensi -->
+                <div class="space-y-2 pt-3 border-t border-slate-300/70">
+                    <label for="certificate_competency_bg" class="block text-xs font-bold text-[#123F35]">
+                        Background Halaman Kompetensi <span class="text-red-500">*</span>
+                    </label>
+
+                    @if($course->certificateCompetencyBackground)
+                        <div class="flex items-center space-x-3 p-2.5 bg-white rounded-xl border border-slate-300">
+                            <img src="{{ asset('storage/' . $course->certificateCompetencyBackground->file_path) }}" alt="Background kompetensi sertifikat saat ini"
+                                 class="w-16 h-12 rounded-lg object-cover border border-slate-300 flex-shrink-0">
+                            <div class="min-w-0 text-[11px]">
+                                <p class="font-bold text-[#123F35] truncate">{{ $course->certificateCompetencyBackground->file_name }}</p>
+                                <p class="text-slate-500">Template background kompetensi aktif. Unggah file baru untuk menggantinya.</p>
+                            </div>
+                        </div>
+                    @else
+                        <p class="text-xs text-red-600 font-medium">Belum ada template background halaman kompetensi. Wajib mengunggah gambar background kompetensi.</p>
+                    @endif
+
+                    <input type="file" id="certificate_competency_bg" name="certificate_competency_bg" accept="image/jpeg,image/png,image/jpg,image/webp"
+                           {{ $course->certificateCompetencyBackground ? '' : 'required' }}
+                           class="w-full text-xs text-slate-500 file:mr-4 file:py-2 py-1 px-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-[#28745B]/20 file:text-[#123F35] hover:file:bg-[#28745B]/30 bg-white border border-slate-300 rounded-xl cursor-pointer">
+                    <p class="text-[11px] text-slate-500">
+                        {{ $course->certificateCompetencyBackground ? 'Biarkan kosong jika tidak ingin mengganti template background halaman kompetensi saat ini.' : 'Wajib mengunggah template gambar background halaman kompetensi landscape A4 (JPG, PNG, WEBP, maks. 5MB).' }}
+                    </p>
+                    @error('certificate_competency_bg')
+                        <p class="text-xs text-red-600 mt-1 font-medium">{{ $message }}</p>
+                    @enderror
+                </div>
             </div>
+
 
             <!-- Enrollment Key -->
             <div>

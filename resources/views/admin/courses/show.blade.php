@@ -200,32 +200,58 @@
         </div>
 
         <!-- Kartu Template Background Sertifikat (1 Kolom) -->
-        <div class="bg-white rounded-2xl border border-slate-300 p-5 sm:p-6 shadow-2xs space-y-3">
+        <div class="bg-white rounded-2xl border border-slate-300 p-5 sm:p-6 shadow-2xs space-y-4">
             <h2 class="text-sm sm:text-base font-bold text-[#123F35] border-b border-slate-300 pb-3">
                 Background Sertifikat
             </h2>
 
-            @if($course->certificateBackground)
-                <div class="space-y-2">
+            <!-- Halaman Awal -->
+            <div class="space-y-2">
+                <p class="text-xs font-bold text-[#123F35]">Halaman Awal</p>
+                @if($course->certificateBackground)
                     <a href="{{ asset('storage/' . $course->certificateBackground->file_path) }}" target="_blank" class="block group">
                         <img src="{{ asset('storage/' . $course->certificateBackground->file_path) }}"
-                             alt="Template Sertifikat"
-                             class="w-full h-36 object-cover rounded-xl border border-slate-300 group-hover:opacity-90 transition">
+                             alt="Template Sertifikat Halaman Awal"
+                             class="w-full h-32 object-cover rounded-xl border border-slate-300 group-hover:opacity-90 transition">
                     </a>
                     <div class="flex items-center justify-between text-[11px]">
-                        <span class="text-slate-600 truncate max-w-[180px]">{{ $course->certificateBackground->file_name }}</span>
+                        <span class="text-slate-600 truncate max-w-[160px]">{{ $course->certificateBackground->file_name }}</span>
                         <a href="{{ asset('storage/' . $course->certificateBackground->file_path) }}" target="_blank"
                            class="font-bold text-[#28745B] hover:text-[#123F35] whitespace-nowrap">
                             Pratinjau &rarr;
                         </a>
                     </div>
-                </div>
-            @else
-                <div class="h-36 rounded-xl bg-[#F7F5EE]/70 border border-dashed border-slate-300 flex flex-col items-center justify-center p-4 text-center space-y-1">
-                    <p class="text-xs font-bold text-[#123F35]">Template Standar Sistem</p>
-                    <p class="text-[11px] text-slate-500">Belum ada background kustom yang diunggah.</p>
-                </div>
-            @endif
+                @else
+                    <div class="h-28 rounded-xl bg-[#F7F5EE]/70 border border-dashed border-slate-300 flex flex-col items-center justify-center p-3 text-center space-y-1">
+                        <p class="text-xs font-bold text-[#123F35]">Template Standar Sistem</p>
+                        <p class="text-[11px] text-slate-500">Belum ada background halaman awal.</p>
+                    </div>
+                @endif
+            </div>
+
+            <!-- Halaman Kompetensi -->
+            <div class="space-y-2 pt-3 border-t border-slate-200">
+                <p class="text-xs font-bold text-[#123F35]">Halaman Kompetensi</p>
+                @if($course->certificateCompetencyBackground)
+                    <a href="{{ asset('storage/' . $course->certificateCompetencyBackground->file_path) }}" target="_blank" class="block group">
+                        <img src="{{ asset('storage/' . $course->certificateCompetencyBackground->file_path) }}"
+                             alt="Template Sertifikat Halaman Kompetensi"
+                             class="w-full h-32 object-cover rounded-xl border border-slate-300 group-hover:opacity-90 transition">
+                    </a>
+                    <div class="flex items-center justify-between text-[11px]">
+                        <span class="text-slate-600 truncate max-w-[160px]">{{ $course->certificateCompetencyBackground->file_name }}</span>
+                        <a href="{{ asset('storage/' . $course->certificateCompetencyBackground->file_path) }}" target="_blank"
+                           class="font-bold text-[#28745B] hover:text-[#123F35] whitespace-nowrap">
+                            Pratinjau &rarr;
+                        </a>
+                    </div>
+                @else
+                    <div class="h-28 rounded-xl bg-[#F7F5EE]/70 border border-dashed border-slate-300 flex flex-col items-center justify-center p-3 text-center space-y-1">
+                        <p class="text-xs font-bold text-[#123F35]">Belum Ada Background</p>
+                        <p class="text-[11px] text-slate-500">Belum ada background halaman kompetensi.</p>
+                    </div>
+                @endif
+            </div>
         </div>
     </div>
 

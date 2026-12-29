@@ -51,7 +51,7 @@
     @endif
 
     <!-- Filter & Pencarian -->
-    <div class="bg-white rounded-2xl border border-slate-300 p-4 sm:p-5 shadow-2xs">
+    <div class="bg-[#F7F5EE] rounded-2xl border border-slate-300 p-4 sm:p-5 shadow-2xs">
         <form action="{{ route('admin.courses.index') }}" method="GET" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
             <!-- Pencarian Judul / Kode -->
             <div class="sm:col-span-2 lg:col-span-4">
@@ -64,7 +64,7 @@
                     </span>
                     <input type="text" id="search" name="search" value="{{ request('search') }}"
                            placeholder="Judul pelatihan atau kode kelas..."
-                           class="w-full pl-9 pr-3 py-2.5 bg-[#F7F5EE]/50 border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#28745B] focus:bg-white transition">
+                           class="w-full pl-9 pr-3 py-2.5 bg-white border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#28745B] focus:bg-white transition">
                 </div>
             </div>
 
@@ -72,7 +72,7 @@
             <div class="lg:col-span-2">
                 <label for="category" class="block text-[11px] font-bold text-[#123F35] mb-1">Kategori</label>
                 <select id="category" name="category"
-                        class="w-full px-3 py-2.5 bg-[#F7F5EE]/50 border border-slate-300 rounded-xl text-xs font-semibold text-[#123F35] focus:outline-none focus:ring-2 focus:ring-[#28745B] focus:bg-white transition cursor-pointer">
+                        class="w-full px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-[#123F35] focus:outline-none focus:ring-2 focus:ring-[#28745B] focus:bg-white transition cursor-pointer">
                     <option value="">Semua Kategori</option>
                     <option value="penyelia_halal" {{ request('category') === 'penyelia_halal' ? 'selected' : '' }}>Penyelia Halal</option>
                     <option value="juleha" {{ request('category') === 'juleha' ? 'selected' : '' }}>Juleha</option>
@@ -84,7 +84,7 @@
             <div class="lg:col-span-2">
                 <label for="status" class="block text-[11px] font-bold text-[#123F35] mb-1">Status</label>
                 <select id="status" name="status"
-                        class="w-full px-3 py-2.5 bg-[#F7F5EE]/50 border border-slate-300 rounded-xl text-xs font-semibold text-[#123F35] focus:outline-none focus:ring-2 focus:ring-[#28745B] focus:bg-white transition cursor-pointer">
+                        class="w-full px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-[#123F35] focus:outline-none focus:ring-2 focus:ring-[#28745B] focus:bg-white transition cursor-pointer">
                     <option value="">Semua Status</option>
                     <option value="published" {{ request('status') === 'published' ? 'selected' : '' }}>Published</option>
                     <option value="draft" {{ request('status') === 'draft' ? 'selected' : '' }}>Draft</option>
@@ -96,7 +96,7 @@
             <div class="sm:col-span-2 lg:col-span-2">
                 <label for="instructor_id" class="block text-[11px] font-bold text-[#123F35] mb-1">Pengajar</label>
                 <select id="instructor_id" name="instructor_id"
-                        class="w-full px-3 py-2.5 bg-[#F7F5EE]/50 border border-slate-300 rounded-xl text-xs font-semibold text-[#123F35] focus:outline-none focus:ring-2 focus:ring-[#28745B] focus:bg-white transition cursor-pointer">
+                        class="w-full px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-[#123F35] focus:outline-none focus:ring-2 focus:ring-[#28745B] focus:bg-white transition cursor-pointer">
                     <option value="">Semua Pengajar</option>
                     @foreach($teachers as $teacher)
                         <option value="{{ $teacher->id }}" {{ (string) request('instructor_id') === (string) $teacher->id ? 'selected' : '' }}>
