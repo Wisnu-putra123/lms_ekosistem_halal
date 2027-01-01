@@ -302,7 +302,6 @@
                 <label for="status" class="block text-xs font-bold text-[#123F35] mb-1">Status Publikasi <span class="text-red-500">*</span></label>
                 <select id="status" name="status" required
                         class="w-full px-3.5 py-2.5 bg-[#F7F5EE]/60 border border-slate-300 rounded-xl text-sm font-semibold text-[#123F35] focus:outline-none focus:ring-2 focus:ring-[#28745B] focus:bg-white transition cursor-pointer">
-                    <option value="draft" {{ old('status', $course->status) === 'draft' ? 'selected' : '' }}>Draft (Belum Dipublikasikan)</option>
                     <option value="published" {{ old('status', $course->status) === 'published' ? 'selected' : '' }}>Published (Aktif &amp; Dapat Diakses Peserta)</option>
                     <option value="archived" {{ old('status', $course->status) === 'archived' ? 'selected' : '' }}>Archived (Diarsipkan)</option>
                 </select>

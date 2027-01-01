@@ -95,7 +95,7 @@
                     <label for="price" class="block text-xs font-bold text-[#123F35] mb-1">Harga Pelatihan (Rp) <span class="text-red-500">*</span></label>
                     <div class="relative">
                         <span class="absolute left-3.5 top-2.5 text-sm font-bold text-slate-500">Rp</span>
-                        <input type="number" id="price" name="price" x-ref="priceInput" min="0" step="1000"
+                        <input type="number" id="price" name="price" x-ref="priceInput" min="0"
                                value="{{ old('price', 0) }}"
                                placeholder="Contoh: 250000"
                                class="w-full pl-10 pr-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-bold text-[#123F35] focus:outline-none focus:ring-2 focus:ring-[#28745B] transition">
@@ -203,7 +203,6 @@
                 <label for="status" class="block text-xs font-bold text-[#123F35] mb-1">Status Pelatihan <span class="text-red-500">*</span></label>
                 <select id="status" name="status" required
                         class="w-full px-3.5 py-2.5 bg-[#F7F5EE]/60 border border-slate-300 rounded-xl text-sm font-semibold text-[#123F35] focus:outline-none focus:ring-2 focus:ring-[#28745B] focus:bg-white transition cursor-pointer">
-                    <option value="draft" {{ old('status') === 'draft' ? 'selected' : '' }}>Draft (Belum Dipublikasikan)</option>
                     <option value="published" {{ old('status', 'published') === 'published' ? 'selected' : '' }}>Published (Aktif & Bisa Dicari Student)</option>
                     <option value="archived" {{ old('status') === 'archived' ? 'selected' : '' }}>Archived (Diarsipkan)</option>
                 </select>

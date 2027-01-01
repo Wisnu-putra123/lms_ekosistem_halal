@@ -46,7 +46,7 @@
         <div class="border-b border-white/20 pb-4 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
             <div class="space-y-1.5">
                 <span class="inline-block px-2.5 py-0.5 rounded-md text-[10px] font-bold tracking-wider bg-white/10 text-[#E7C982] border border-white/20 uppercase backdrop-blur-xs">
-                    Administrasi Sistem &bull; Manajemen Akun
+                    Manajemen Akun
                 </span>
                 <h1 class="text-xl sm:text-2xl font-bold text-white leading-snug">Daftar Pengguna Platform</h1>
                 <p class="text-xs text-emerald-100/85">
@@ -95,23 +95,27 @@
 
     <!-- 2. CONTAINER SEARCH & FILTER WARNA CREAM (#F7F5EE) -->
     <div class="bg-[#F7F5EE] rounded-2xl border border-slate-300 p-4 sm:p-5 shadow-2xs">
-        <form action="{{ route('admin.users.index') }}" method="GET" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
+        <form action="{{ route('admin.users.index') }}" method="GET" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
             <!-- Input Pencarian -->
-            <div class="lg:col-span-6">
-                <label class="block text-[10px] font-extrabold uppercase tracking-wider text-[#123F35] mb-1">Cari Pengguna</label>
+            <div class="lg:col-span-4">
+                <label for="search" class="block text-[11px] font-bold text-[#123F35] mb-1">Cari Pengguna</label>
                 <div class="relative">
-                    <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama, email, NIK, atau asal instansi..." 
-                           class="w-full border border-slate-300 rounded-xl px-3 py-2 pl-9 text-xs text-slate-700 outline-none focus:border-[#28745B] focus:ring-2 focus:ring-[#28745B]/20 bg-white transition">
-                    <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-                    </svg>
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                        </svg>
+                    </span>
+                    <input type="text" id="search" name="search" value="{{ request('search') }}"
+                           placeholder="Cari nama, email, NIK, atau instansi..."
+                           class="w-full pl-9 pr-3 py-2.5 bg-white border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#28745B] focus:bg-white transition">
                 </div>
             </div>
 
             <!-- Filter Role -->
             <div class="lg:col-span-3">
-                <label class="block text-[10px] font-extrabold uppercase tracking-wider text-[#123F35] mb-1">Filter Role</label>
-                <select name="role" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-700 outline-none focus:border-[#28745B] focus:ring-2 focus:ring-[#28745B]/20 bg-white transition cursor-pointer">
+                <label for="role" class="block text-[11px] font-bold text-[#123F35] mb-1">Filter Role</label>
+                <select id="role" name="role"
+                        class="w-full px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-[#123F35] focus:outline-none focus:ring-2 focus:ring-[#28745B] focus:bg-white transition cursor-pointer">
                     <option value="">Semua Role</option>
                     <option value="student" {{ request('role') == 'student' ? 'selected' : '' }}>Student (Peserta)</option>
                     <option value="teacher" {{ request('role') == 'teacher' ? 'selected' : '' }}>Teacher (Pengajar)</option>
@@ -119,14 +123,29 @@
                 </select>
             </div>
 
+            <!-- Filter Kelengkapan Profil -->
+            <div class="lg:col-span-3">
+                <label for="profile_status" class="block text-[11px] font-bold text-[#123F35] mb-1">Kelengkapan Profil</label>
+                <select id="profile_status" name="profile_status"
+                        class="w-full px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-[#123F35] focus:outline-none focus:ring-2 focus:ring-[#28745B] focus:bg-white transition cursor-pointer">
+                    <option value="">Semua Status</option>
+                    <option value="incomplete" {{ request('profile_status') == 'incomplete' ? 'selected' : '' }}>Belum Lengkap</option>
+                    <option value="complete" {{ request('profile_status') == 'complete' ? 'selected' : '' }}>Sudah Lengkap</option>
+                </select>
+            </div>
+
             <!-- Tombol Aksi -->
-            <div class="lg:col-span-3 flex items-end gap-2">
-                <button type="submit" class="w-full bg-[#28745B] hover:bg-[#123F35] text-white px-4 py-2 rounded-xl text-xs font-bold transition shadow-2xs cursor-pointer">
+            <div class="lg:col-span-2 flex items-center space-x-2">
+                <button type="submit"
+                        class="flex-1 bg-[#28745B] hover:bg-[#3d8e73] text-white px-4 py-2.5 rounded-xl text-xs font-bold transition shadow-2xs cursor-pointer">
                     Filter
                 </button>
-                <a href="{{ route('admin.users.index') }}" class="w-full bg-white border border-slate-300 text-slate-700 px-4 py-2 rounded-xl text-xs font-bold hover:bg-slate-100 transition flex items-center justify-center shadow-2xs">
-                    Reset
-                </a>
+                @if(request()->hasAny(['search', 'role', 'profile_status']))
+                    <a href="{{ route('admin.users.index') }}"
+                       class="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-600 hover:bg-slate-100 transition text-center whitespace-nowrap">
+                        Reset
+                    </a>
+                @endif
             </div>
         </form>
     </div>
@@ -140,13 +159,38 @@
                         <th scope="col" class="py-3.5 px-4 sm:px-6 w-12">#</th>
                         <th scope="col" class="py-3.5 px-4 min-w-[220px]">Pengguna</th>
                         <th scope="col" class="py-3.5 px-4 min-w-[180px]">Kontak &amp; Instansi</th>
-                        <th scope="col" class="py-3.5 px-4 min-w-[130px]">Role Saat Ini</th>
-                        <th scope="col" class="py-3.5 px-4 min-w-[140px]">Ubah Role Cepat</th>
+                        <th scope="col" class="py-3.5 px-4 min-w-[210px]">Kelengkapan Profil</th>
+                        <th scope="col" class="py-3.5 px-4 min-w-[120px]">Role Saat Ini</th>
+                        <th scope="col" class="py-3.5 px-4 min-w-[130px]">Ubah Role Cepat</th>
                         <th scope="col" class="py-3.5 px-4 sm:px-6 text-right min-w-[110px]">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-300 text-xs text-slate-700">
                     @forelse($users as $index => $user)
+                        @php
+                            $missingFields = [];
+
+                            if ($user->role !== 'admin') {
+                                if (blank($user->profile_photo)) $missingFields[] = 'Foto Profil';
+                                if (blank($user->phone))         $missingFields[] = 'No. HP';
+                                if (blank($user->address))       $missingFields[] = 'Alamat';
+                                if (blank($user->institution))   $missingFields[] = 'Instansi';
+                            }
+
+                            if ($user->role === 'student') {
+                                if (blank($user->nik))                $missingFields[] = 'NIK';
+                                if (blank($user->family_card_number)) $missingFields[] = 'No. KK';
+                                if (blank($user->ijazah_number))      $missingFields[] = 'No. Ijazah';
+                                if (blank($user->ktp_media_id))       $missingFields[] = 'Berkas KTP';
+                                if (blank($user->kk_media_id))        $missingFields[] = 'Berkas KK';
+                                if (blank($user->ijazah_media_id))    $missingFields[] = 'Berkas Ijazah';
+                            } elseif ($user->role === 'teacher') {
+                                if (($user->teacher_certificates_count ?? 0) < 1) {
+                                    $missingFields[] = 'Sertifikat Pengajar';
+                                }
+                            }
+                        @endphp
+
                         <tr class="hover:bg-[#F7F5EE]/40 transition">
                             <td class="py-3.5 px-4 sm:px-6 font-semibold text-slate-500 whitespace-nowrap">
                                 {{ $users->firstItem() + $index }}
@@ -172,6 +216,34 @@
                                     {{ $user->institution ?: 'Instansi belum diisi' }}
                                     @if($user->phone) &bull; {{ $user->phone }} @endif
                                 </div>
+                            </td>
+
+                            <!-- Kolom Kelengkapan Profil -->
+                            <td class="py-3.5 px-4">
+                                @if($user->role === 'admin')
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg border border-slate-200 bg-slate-100 text-slate-500 text-[10px] font-bold">
+                                        &mdash; Tidak Wajib
+                                    </span>
+                                @elseif(empty($missingFields))
+                                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-700 text-[10px] font-extrabold">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+                                        </svg>
+                                        Lengkap
+                                    </span>
+                                @else
+                                    <div class="space-y-1">
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 text-[10px] font-extrabold">
+                                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+                                            </svg>
+                                            Belum Lengkap ({{ count($missingFields) }})
+                                        </span>
+                                        <div class="text-[10px] text-amber-900/80 leading-snug max-w-[210px]" title="Kosong: {{ implode(', ', $missingFields) }}">
+                                            Kosong: {{ implode(', ', $missingFields) }}
+                                        </div>
+                                    </div>
+                                @endif
                             </td>
 
                             <td class="py-3.5 px-4 whitespace-nowrap">
@@ -234,7 +306,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="py-10 text-center text-xs text-slate-400 italic">
+                            <td colspan="7" class="py-10 text-center text-xs text-slate-400 italic">
                                 Tidak ada data pengguna yang cocok dengan pencarian atau filter tersebut.
                             </td>
                         </tr>
@@ -256,6 +328,7 @@
             </div>
         @endif
     </div>
+
 
 </div>
 @endsection

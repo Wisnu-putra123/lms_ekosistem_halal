@@ -99,24 +99,27 @@
     @endif
 
     <!-- Filter & Baris Pencarian -->
-    <div class="bg-white p-5 rounded-2xl border border-[#28745B]/15 shadow-2xs">
-        <form action="{{ route('admin.certificates.index') }}" method="GET" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+    <div class="bg-[#F7F5EE] rounded-2xl border border-slate-300 p-4 sm:p-5 shadow-2xs">
+        <form action="{{ route('admin.certificates.index') }}" method="GET" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
             <!-- Pencarian -->
-            <div>
-                <label for="search" class="block font-bold text-[#123F35] mb-1">Cari Siswa / No. Sertifikat</label>
+            <div class="sm:col-span-2 lg:col-span-4">
+                <label for="search" class="block text-[11px] font-bold text-[#123F35] mb-1">Cari Siswa / No. Sertifikat</label>
                 <div class="relative">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                        </svg>
+                    </span>
                     <input type="text" id="search" name="search" value="{{ $search }}" placeholder="Nama, email, atau no. cert..."
-                           class="w-full pl-9 pr-3.5 py-2.5 bg-[#F7F5EE]/60 border border-slate-200 rounded-xl text-xs text-[#123F35] focus:outline-none focus:ring-2 focus:ring-[#28745B] focus:bg-white transition">
-                    <svg class="w-4 h-4 text-slate-400 absolute left-3 top-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
-                    </svg>
+                           class="w-full pl-9 pr-3 py-2.5 bg-white border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#28745B] focus:bg-white transition">
                 </div>
             </div>
 
             <!-- Filter Pelatihan -->
-            <div>
-                <label for="course_id" class="block font-bold text-[#123F35] mb-1">Filter Kelas / Pelatihan</label>
-                <select id="course_id" name="course_id" class="w-full px-3.5 py-2.5 bg-[#F7F5EE]/60 border border-slate-200 rounded-xl text-xs font-semibold text-[#123F35] focus:outline-none focus:ring-2 focus:ring-[#28745B] focus:bg-white transition">
+            <div class="lg:col-span-3">
+                <label for="course_id" class="block text-[11px] font-bold text-[#123F35] mb-1">Filter Kelas / Pelatihan</label>
+                <select id="course_id" name="course_id"
+                        class="w-full px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-[#123F35] focus:outline-none focus:ring-2 focus:ring-[#28745B] focus:bg-white transition cursor-pointer">
                     <option value="">Semua Pelatihan</option>
                     @foreach($courses as $c)
                         <option value="{{ $c->id }}" {{ (string)$courseId === (string)$c->id ? 'selected' : '' }}>
@@ -127,9 +130,10 @@
             </div>
 
             <!-- Filter Status -->
-            <div>
-                <label for="status" class="block font-bold text-[#123F35] mb-1">Filter Status Penerbitan</label>
-                <select id="status" name="status" class="w-full px-3.5 py-2.5 bg-[#F7F5EE]/60 border border-slate-200 rounded-xl text-xs font-semibold text-[#123F35] focus:outline-none focus:ring-2 focus:ring-[#28745B] focus:bg-white transition">
+            <div class="lg:col-span-3">
+                <label for="status" class="block text-[11px] font-bold text-[#123F35] mb-1">Filter Status Penerbitan</label>
+                <select id="status" name="status"
+                        class="w-full px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-[#123F35] focus:outline-none focus:ring-2 focus:ring-[#28745B] focus:bg-white transition cursor-pointer">
                     <option value="">Semua Status</option>
                     <option value="draft" {{ $status === 'draft' ? 'selected' : '' }}>Draft (Menunggu Publish / BPJPH)</option>
                     <option value="published" {{ $status === 'published' ? 'selected' : '' }}>Published (Terbit ke Student)</option>
@@ -137,12 +141,14 @@
             </div>
 
             <!-- Tombol Submit & Reset -->
-            <div class="flex items-end space-x-2">
-                <button type="submit" class="flex-1 bg-[#28745B] hover:bg-[#123F35] text-white py-2.5 rounded-xl font-bold transition shadow-xs text-center cursor-pointer">
-                    Terapkan Filter
+            <div class="sm:col-span-2 lg:col-span-2 flex items-center space-x-2">
+                <button type="submit"
+                        class="flex-1 bg-[#28745B] hover:bg-[#3d8e73] text-white px-4 py-2.5 rounded-xl text-xs font-bold transition shadow-2xs cursor-pointer">
+                    Filter
                 </button>
                 @if($search || $courseId || $status)
-                    <a href="{{ route('admin.certificates.index') }}" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold rounded-xl transition text-center">
+                    <a href="{{ route('admin.certificates.index') }}"
+                       class="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-600 hover:bg-slate-100 transition text-center whitespace-nowrap">
                         Reset
                     </a>
                 @endif
@@ -202,51 +208,51 @@
     </div>
 
     <!-- Tabel Daftar Sertifikat -->
-    <div class="bg-white rounded-2xl border border-[#28745B]/15 shadow-2xs overflow-hidden">
-        <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse text-xs">
-                <thead>
-                    <tr class="bg-[#F7F5EE] border-b border-[#28745B]/15 text-[#123F35] font-extrabold uppercase tracking-wider">
-                        <th class="p-4 w-10 text-center">
+    <div class="bg-white rounded-2xl border border-slate-300 shadow-2xs overflow-hidden">
+        <div class="w-full overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead class="bg-[#28745B] text-white border-b border-slate-300">
+                    <tr class="text-[11px] font-bold uppercase tracking-wider whitespace-nowrap">
+                        <th class="py-3.5 px-4 w-10 text-center">
                             <input type="checkbox" @change="toggleAll($event.target.checked)" 
                                    :checked="allIds.length > 0 && selectedCerts.length === allIds.length"
-                                   class="rounded border-slate-300 text-[#28745B] focus:ring-[#28745B] cursor-pointer">
+                                   class="rounded border-white/40 text-[#123F35] focus:ring-[#E7C982] cursor-pointer">
                         </th>
-                        <th class="p-4">Siswa & Kelas</th>
-                        <th class="p-4">Nomor & Kode Verifikasi</th>
-                        <th class="p-4 text-center">Status & Berkas</th>
-                        <th class="p-4">Waktu</th>
-                        <th class="p-4 text-right">Aksi</th>
+                        <th class="py-3.5 px-4">Siswa &amp; Kelas</th>
+                        <th class="py-3.5 px-4">Nomor &amp; Kode Verifikasi</th>
+                        <th class="py-3.5 px-4 text-center">Status &amp; Berkas</th>
+                        <th class="py-3.5 px-4">Waktu</th>
+                        <th class="py-3.5 px-4 text-right">Aksi</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-100 font-medium text-slate-700">
+                <tbody class="divide-y divide-slate-300 text-xs text-slate-700">
                     @forelse($certificates as $cert)
-                        <tr class="hover:bg-[#F7F5EE]/40 transition" :class="selectedCerts.includes({{ $cert->id }}) ? 'bg-[#E7C982]/10' : ''">
-                            <td class="p-4 text-center">
+                        <tr class="hover:bg-[#F7F5EE]/50 transition" :class="selectedCerts.includes({{ $cert->id }}) ? 'bg-[#E7C982]/10' : ''">
+                            <td class="py-3.5 px-4 text-center">
                                 <input type="checkbox" :value="{{ $cert->id }}" x-model.number="selectedCerts"
                                        class="rounded border-slate-300 text-[#28745B] focus:ring-[#28745B] cursor-pointer">
                             </td>
-                            <td class="p-4">
+                            <td class="py-3.5 px-4">
                                 <div class="font-bold text-[#123F35] text-sm">{{ $cert->enrollment->user->name ?? 'N/A' }}</div>
-                                <div class="text-[11px] text-slate-400">{{ $cert->enrollment->user->email ?? '' }}</div>
-                                <div class="mt-1.5 inline-block text-[10px] font-bold text-[#28745B] bg-[#28745B]/10 px-2 py-0.5 rounded border border-[#28745B]/20">
+                                <div class="text-[11px] text-slate-500">{{ $cert->enrollment->user->email ?? '' }}</div>
+                                <div class="mt-1.5 inline-block text-[10px] font-bold text-[#123F35] bg-[#F7F5EE] px-2 py-0.5 rounded border border-[#28745B]/30">
                                     [{{ $cert->enrollment->course->code ?? '-' }}] {{ $cert->enrollment->course->title ?? '-' }}
                                 </div>
                             </td>
-                            <td class="p-4 space-y-1">
+                            <td class="py-3.5 px-4 space-y-1">
                                 <div class="font-mono font-bold text-[#123F35]">{{ $cert->certificate_number }}</div>
-                                <div class="text-[10px] text-slate-400">
-                                    Kode: <code class="bg-slate-100 px-1.5 py-0.5 rounded text-slate-700 font-bold">{{ $cert->verification_code }}</code>
+                                <div class="text-[10px] text-slate-500">
+                                    Kode: <code class="bg-slate-100 px-1.5 py-0.5 rounded border border-slate-300 text-[#123F35] font-bold">{{ $cert->verification_code }}</code>
                                 </div>
-                                <div class="text-[10px] text-slate-400">ID Sistem: #{{ $cert->id }}</div>
+                                <div class="text-[10px] text-slate-500">ID Sistem: #{{ $cert->id }}</div>
                             </td>
-                            <td class="p-4 text-center">
+                            <td class="py-3.5 px-4 text-center">
                                 @if($cert->status === 'published')
-                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300">
                                         Published
                                     </span>
                                 @else
-                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-300">
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300">
                                         Draft
                                     </span>
                                 @endif
@@ -254,19 +260,19 @@
                                 @if($cert->signed_media_id)
                                     <div class="text-[10px] text-[#28745B] font-bold mt-1">✓ PDF Ber-TTD BPJPH</div>
                                 @else
-                                    <div class="text-[10px] text-slate-400 mt-1">PDF Generate Sistem</div>
+                                    <div class="text-[10px] text-slate-500 mt-1">PDF Generate Sistem</div>
                                 @endif
                             </td>
-                            <td class="p-4 text-slate-500 text-[11px] space-y-0.5">
+                            <td class="py-3.5 px-4 text-slate-500 text-[11px] space-y-0.5">
                                 <div>Dibuat: {{ $cert->created_at->format('d M Y H:i') }}</div>
                                 @if($cert->status === 'published' && $cert->issued_at)
                                     <div class="text-emerald-700 font-semibold">Terbit: {{ $cert->issued_at->format('d M Y') }}</div>
                                 @endif
                                 @if($cert->approver)
-                                    <div class="text-[10px] text-slate-400">Admin: {{ $cert->approver->name }}</div>
+                                    <div class="text-[10px] text-slate-500">Admin: {{ $cert->approver->name }}</div>
                                 @endif
                             </td>
-                            <td class="p-4 text-right">
+                            <td class="py-3.5 px-4 text-right">
                                 <div class="flex items-center justify-end flex-wrap gap-1.5">
                                     
                                     <!-- Toggle Status Bolak-Balik: Publish <-> Draft -->
@@ -297,7 +303,7 @@
                                     <form action="{{ route('admin.certificates.regenerate', $cert->id) }}" method="POST" class="inline">
                                         @csrf
                                         <button type="submit" onclick="return confirm('Regenerate ulang file PDF sertifikat ini dari template?')" 
-                                                class="p-1.5 text-slate-400 hover:text-[#28745B] transition rounded-lg hover:bg-slate-100 cursor-pointer" title="Regenerate PDF">
+                                                class="p-1.5 text-slate-500 hover:text-[#28745B] transition rounded-lg hover:bg-[#F7F5EE] border border-transparent hover:border-slate-300 cursor-pointer" title="Regenerate PDF">
                                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
                                             </svg>
@@ -307,7 +313,7 @@
                                     <!-- Pratinjau PDF Aktif -->
                                     @if($cert->active_media)
                                         <a href="{{ asset('storage/' . $cert->active_media->file_path) }}?v={{ $cert->active_media->updated_at->timestamp }}" target="_blank" 
-                                           class="p-1.5 text-slate-400 hover:text-[#123F35] transition rounded-lg hover:bg-slate-100" title="Lihat PDF Aktif">
+                                           class="p-1.5 text-slate-500 hover:text-[#123F35] transition rounded-lg hover:bg-[#F7F5EE] border border-transparent hover:border-slate-300" title="Lihat PDF Aktif">
                                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
@@ -320,7 +326,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="p-8 text-center text-slate-400">
+                            <td colspan="6" class="py-12 px-4 text-center text-xs text-slate-500">
                                 Tidak ada data sertifikat yang ditemukan.
                             </td>
                         </tr>
@@ -329,9 +335,11 @@
             </table>
         </div>
 
-        <div class="p-4 border-t border-slate-100">
-            {{ $certificates->links() }}
-        </div>
+        @if($certificates->hasPages())
+            <div class="px-5 py-4 border-t border-slate-300 bg-[#F7F5EE]/30">
+                {{ $certificates->links() }}
+            </div>
+        @endif
     </div>
 </div>
 

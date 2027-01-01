@@ -87,19 +87,19 @@
     <!-- Filter Tab Kategori Pelatihan -->
     <div class="flex items-center space-x-2 overflow-x-auto pb-6 border-b border-[#28745B]/30 text-xs">
         <a href="{{ route('teacher.courses.index', array_filter(['search' => $search])) }}" 
-           class="px-4 py-2 rounded-xl font-bold whitespace-nowrap transition {{ !$category ? 'bg-[#123F35] text-white shadow-xs' : 'bg-white text-slate-600 hover:bg-[#F7F5EE] border border-slate-300' }}">
+           class="px-4 py-2 rounded-xl font-bold whitespace-nowrap transition {{ !$category ? 'bg-[#28745B] text-white shadow-xs' : 'bg-white text-slate-600 hover:bg-[#F7F5EE] border border-slate-300' }}">
             Semua Kategori
         </a>
         <a href="{{ route('teacher.courses.index', array_filter(['category' => 'penyelia_halal', 'search' => $search])) }}" 
-           class="px-4 py-2 rounded-xl font-bold whitespace-nowrap transition {{ $category === 'penyelia_halal' ? 'bg-[#123F35] text-white shadow-xs' : 'bg-white text-slate-600 hover:bg-[#F7F5EE] border border-slate-300' }}">
+           class="px-4 py-2 rounded-xl font-bold whitespace-nowrap transition {{ $category === 'penyelia_halal' ? 'bg-[#28745B] text-white shadow-xs' : 'bg-white text-slate-600 hover:bg-[#F7F5EE] border border-slate-300' }}">
             Penyelia Halal
         </a>
         <a href="{{ route('teacher.courses.index', array_filter(['category' => 'juleha', 'search' => $search])) }}" 
-           class="px-4 py-2 rounded-xl font-bold whitespace-nowrap transition {{ $category === 'juleha' ? 'bg-[#123F35] text-white shadow-xs' : 'bg-white text-slate-600 hover:bg-[#F7F5EE] border border-slate-300' }}">
+           class="px-4 py-2 rounded-xl font-bold whitespace-nowrap transition {{ $category === 'juleha' ? 'bg-[#28745B] text-white shadow-xs' : 'bg-white text-slate-600 hover:bg-[#F7F5EE] border border-slate-300' }}">
             Juleha (Juru Sembelih)
         </a>
         <a href="{{ route('teacher.courses.index', array_filter(['category' => 'auditor_halal', 'search' => $search])) }}" 
-           class="px-4 py-2 rounded-xl font-bold whitespace-nowrap transition {{ $category === 'auditor_halal' ? 'bg-[#123F35] text-white shadow-xs' : 'bg-white text-slate-600 hover:bg-[#F7F5EE] border border-slate-300' }}">
+           class="px-4 py-2 rounded-xl font-bold whitespace-nowrap transition {{ $category === 'auditor_halal' ? 'bg-[#28745B] text-white shadow-xs' : 'bg-white text-slate-600 hover:bg-[#F7F5EE] border border-slate-300' }}">
             Auditor Halal
         </a>
     </div>

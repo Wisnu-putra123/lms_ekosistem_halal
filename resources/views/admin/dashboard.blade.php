@@ -23,24 +23,33 @@
                 </p>
             </div>
 
-            <!-- Quick Action Buttons -->
-            <div class="flex flex-wrap items-center gap-2.5 flex-shrink-0">
-                <a href="{{ route('admin.users.create') }}" class="inline-flex items-center space-x-1.5 bg-[#E7C982] hover:bg-[#d8b76e] text-[#123F35] px-4 py-2.5 rounded-xl text-xs font-extrabold shadow-xs transition">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <!-- Quick Action Buttons (3 Tombol Konsisten dengan Background Transparan) -->
+            <div class="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 flex-shrink-0">
+                <a href="{{ route('admin.users.create') }}" class="inline-flex items-center justify-center space-x-1.5 bg-white/10 hover:bg-white/20 text-white border border-white/25 px-4 py-2.5 rounded-xl text-xs font-bold backdrop-blur-xs transition whitespace-nowrap">
+                    <svg class="w-4 h-4 text-[#E7C982] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/>
                     </svg>
                     <span>Tambah User</span>
                 </a>
-                <!-- route('admin.courses.create') -->
-                <a href="{{ route('admin.courses.create') }}" class="inline-flex items-center space-x-1.5 bg-white/10 hover:bg-white/20 text-white border border-white/25 px-4 py-2.5 rounded-xl text-xs font-bold backdrop-blur-xs transition">
-                    <svg class="w-4 h-4 text-[#E7C982]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+
+                <a href="{{ route('admin.courses.create') }}" class="inline-flex items-center justify-center space-x-1.5 bg-white/10 hover:bg-white/20 text-white border border-white/25 px-4 py-2.5 rounded-xl text-xs font-bold backdrop-blur-xs transition whitespace-nowrap">
+                    <svg class="w-4 h-4 text-[#E7C982] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
                     </svg>
                     <span>Buat Pelatihan</span>
                 </a>
+
+                <a href="{{ route('admin.enrollments.index') }}" class="inline-flex items-center justify-center space-x-1.5 bg-white/10 hover:bg-white/20 text-white border border-white/25 px-4 py-2.5 rounded-xl text-xs font-bold backdrop-blur-xs transition whitespace-nowrap">
+                    <svg class="w-4 h-4 text-[#E7C982] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
+                    </svg>
+                    <span>Kelola Enrollment</span>
+                </a>
             </div>
         </div>
     </div>
+
 
     <!-- Quick Stats Grid (4 KPI Utama) -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -55,7 +64,7 @@
             </div>
             <div class="w-12 h-12 rounded-2xl bg-[#F7F5EE] text-[#123F35] flex items-center justify-center font-bold border border-[#28745B]/30 flex-shrink-0">
                 <svg class="w-6 h-6 text-[#28745B]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
                 </svg>
             </div>
         </div>
@@ -87,7 +96,8 @@
             </div>
             <div class="w-12 h-12 rounded-2xl bg-[#F7F5EE] text-[#123F35] flex items-center justify-center font-bold border border-[#28745B]/30 flex-shrink-0">
                 <svg class="w-6 h-6 text-[#28745B]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
                 </svg>
             </div>
         </div>
@@ -123,7 +133,7 @@
                 <div>
                     <h3 class="text-xs font-extrabold text-amber-900">Perhatian Kelengkapan Data Kependudukan &amp; Berkas</h3>
                     <p class="text-xs text-amber-800/90 mt-0.5">
-                        Terdapat <span class="font-extrabold">{{ $incompleteProfilesCount }} peserta</span> yang belum melengkapi NIK, Nomor KK, Nomor Ijazah, atau unggahan dokumen persyaratan sertifikasi.
+                        Terdapat pengguna yang belum melengkapi data pribadi
                     </p>
                 </div>
             </div>
