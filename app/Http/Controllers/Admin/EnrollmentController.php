@@ -174,12 +174,103 @@ class EnrollmentController extends Controller
     }
 
     /**
-     * Menampilkan detail enrollment, pengaturan waktu akses, bukti pembayaran, file submission, & feedback.
+     * Menampilkan detail enrollment, pengaturan waktu akses, bukti pembayaran,
+     * materi yang sudah dipelajari, file submission, feedback, nilai akhir, & sertifikat.
      */
     public function show(Enrollment $enrollment)
     {
+        // Relasi dasar yang selalu dibutuhkan (baik completed maupun active)
         $enrollment->load([
             'user',
+            'course:id,title,code,category,status,is_paid,price',
+            'progress',
+            'certificate.media',
+            'certificate.signedMedia',
+            'paymentProofMedia',
+            'verifier:id,name',
+        ]);
+
+        // URL preview sertifikat di tab baru (prioritaskan signed_media, lalu certificate_media)
+        $certificatePreviewUrl = null;
+        if ($enrollment->certificate) {
+            $certMedia = $enrollment->certificate->signedMedia
+                ?? $enrollment->certificate->media;
+
+            if ($certMedia && !empty($certMedia->file_path)) {
+                $certificatePreviewUrl = asset('storage/' . $certMedia->file_path);
+            }
+        }
+
+        // Ambil & decode transcript_snapshot jika status sudah completed
+        $snapshot = null;
+        if ($enrollment->status === 'completed' && !empty($enrollment->transcript_snapshot)) {
+            $decoded = is_array($enrollment->transcript_snapshot)
+                ? $enrollment->transcript_snapshot
+                : json_decode($enrollment->transcript_snapshot, true);
+
+            if (is_array($decoded) && !empty($decoded)) {
+                $snapshot = $decoded;
+            }
+        }
+
+        $isSnapshot = !is_null($snapshot);
+
+        // ============================================================
+        // 1. JIKA SUDAH COMPLETED & PUNYA SNAPSHOT (DATA DIBEKUKAN)
+        // ============================================================
+        if ($isSnapshot) {
+            // Prioritaskan nilai akhir dari snapshot / sertifikat beku
+            $finalScore = null;
+            if ($enrollment->certificate && !is_null($enrollment->certificate->final_score)) {
+                $finalScore = (float) $enrollment->certificate->final_score;
+            } elseif (isset($snapshot['final_score']) && !is_null($snapshot['final_score'])) {
+                $finalScore = (float) $snapshot['final_score'];
+            } elseif (isset($snapshot['average_score']) && !is_null($snapshot['average_score'])) {
+                $finalScore = (float) $snapshot['average_score'];
+            }
+
+            // Tetap muat data submission & quiz attempt fisik agar lampiran/berkas masih bisa di-preview jika belum di-purge
+            $submissions = AssignmentSubmission::with([
+                'assignment',
+                'grader:id,name',
+                'attachments.media',
+                'feedbackAttachments.media',
+            ])
+                ->where('enrollment_id', $enrollment->id)
+                ->orderByDesc('attempt_number')
+                ->get()
+                ->groupBy('assignment_id');
+
+            $quizAttempts = QuizAttempt::with('quiz.assignment')
+                ->where('enrollment_id', $enrollment->id)
+                ->orderByDesc('attempt_number')
+                ->get()
+                ->groupBy('quiz_id');
+
+            $viewedMaterials = MaterialView::where('enrollment_id', $enrollment->id)
+                ->get()
+                ->keyBy('material_id');
+
+            // Ambil daftar pertemuan dari snapshot (jika tersedia)
+            $snapshotMeetings = collect($snapshot['meetings'] ?? []);
+
+            return view('admin.enrollments.show', compact(
+                'enrollment',
+                'submissions',
+                'quizAttempts',
+                'viewedMaterials',
+                'finalScore',
+                'certificatePreviewUrl',
+                'isSnapshot',
+                'snapshot',
+                'snapshotMeetings'
+            ));
+        }
+
+        // ============================================================
+        // 2. JIKA MASIH ACTIVE / BELUM ADA SNAPSHOT (DATA LIVE)
+        // ============================================================
+        $enrollment->load([
             'course.meetings' => function ($query) {
                 $query->orderBy('meeting_number');
             },
@@ -191,13 +282,8 @@ class EnrollmentController extends Controller
             },
             'course.meetings.assignments.attachments.media',
             'course.meetings.assignments.quiz',
-            'progress',
-            'certificate',
-            'paymentProofMedia',
-            'verifier:id,name',
         ]);
 
-        // Ambil seluruh submission tugas milik enrollment ini beserta lampiran jawaban & feedback
         $submissions = AssignmentSubmission::with([
             'assignment',
             'grader:id,name',
@@ -209,17 +295,38 @@ class EnrollmentController extends Controller
             ->get()
             ->groupBy('assignment_id');
 
-        // Ambil seluruh quiz attempts milik enrollment ini
         $quizAttempts = QuizAttempt::with('quiz.assignment')
             ->where('enrollment_id', $enrollment->id)
             ->orderByDesc('attempt_number')
             ->get()
             ->groupBy('quiz_id');
 
+        $viewedMaterials = MaterialView::where('enrollment_id', $enrollment->id)
+            ->get()
+            ->keyBy('material_id');
+
+        // Jika status completed tapi snapshot kosong (fallback data lama)
+        $finalScore = null;
+        if ($enrollment->status === 'completed') {
+            if ($enrollment->certificate && !is_null($enrollment->certificate->final_score)) {
+                $finalScore = (float) $enrollment->certificate->final_score;
+            } elseif (class_exists(CourseProgressHelper::class) && method_exists(CourseProgressHelper::class, 'calculateFinalScore')) {
+                $finalScore = CourseProgressHelper::calculateFinalScore($enrollment);
+            }
+        }
+
+        $snapshotMeetings = collect();
+
         return view('admin.enrollments.show', compact(
             'enrollment',
             'submissions',
-            'quizAttempts'
+            'quizAttempts',
+            'viewedMaterials',
+            'finalScore',
+            'certificatePreviewUrl',
+            'isSnapshot',
+            'snapshot',
+            'snapshotMeetings'
         ));
     }
 
@@ -309,7 +416,7 @@ class EnrollmentController extends Controller
 
         // Simpan transcript_snapshot saat status diubah menjadi completed
         if ($validated['status'] === 'completed' && class_exists(CourseProgressHelper::class) && method_exists(CourseProgressHelper::class, 'buildTranscriptSnapshot')) {
-            $updateData['transcript_snapshot'] = CourseProgressHelper::buildTranscriptSnapshot($enrollment);
+            $updateData['transcript_snapshot'] = CourseProgressHelper::buildTranscriptSnapshot($enrollment, $enrollment->course_id);
         }
 
         $enrollment->update($updateData);
