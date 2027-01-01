@@ -54,6 +54,61 @@ class UserController extends Controller
 
         $users = $query->orderBy('created_at', 'desc')->paginate(10)->withQueryString();
 
+            if ($request->filled('profile_status')) {
+            if ($request->input('profile_status') === 'incomplete') {
+                $query->where(function ($q) {
+                    $q->where(function ($studentQ) {
+                        $studentQ->where('role', 'student')
+                            ->where(function ($f) {
+                                $f->whereNull('profile_photo')
+                                  ->orWhereNull('phone')->orWhere('phone', '')
+                                  ->orWhereNull('address')->orWhere('address', '')
+                                  ->orWhereNull('institution')->orWhere('institution', '')
+                                  ->orWhereNull('nik')->orWhere('nik', '')
+                                  ->orWhereNull('family_card_number')->orWhere('family_card_number', '')
+                                  ->orWhereNull('ijazah_number')->orWhere('ijazah_number', '')
+                                  ->orWhereNull('ktp_media_id')
+                                  ->orWhereNull('kk_media_id')
+                                  ->orWhereNull('ijazah_media_id');
+                            });
+                    })->orWhere(function ($teacherQ) {
+                        $teacherQ->where('role', 'teacher')
+                            ->where(function ($f) {
+                                $f->whereNull('profile_photo')
+                                  ->orWhereNull('phone')->orWhere('phone', '')
+                                  ->orWhereNull('address')->orWhere('address', '')
+                                  ->orWhereNull('institution')->orWhere('institution', '')
+                                  ->orDoesntHave('teacherCertificates');
+                            });
+                    });
+                });
+            } elseif ($request->input('profile_status') === 'complete') {
+                $query->where(function ($q) {
+                    $q->where(function ($studentQ) {
+                        $studentQ->where('role', 'student')
+                            ->whereNotNull('profile_photo')
+                            ->whereNotNull('phone')->where('phone', '!=', '')
+                            ->whereNotNull('address')->where('address', '!=', '')
+                            ->whereNotNull('institution')->where('institution', '!=', '')
+                            ->whereNotNull('nik')->where('nik', '!=', '')
+                            ->whereNotNull('family_card_number')->where('family_card_number', '!=', '')
+                            ->whereNotNull('ijazah_number')->where('ijazah_number', '!=', '')
+                            ->whereNotNull('ktp_media_id')
+                            ->whereNotNull('kk_media_id')
+                            ->whereNotNull('ijazah_media_id');
+                    })->orWhere(function ($teacherQ) {
+                        $teacherQ->where('role', 'teacher')
+                            ->whereNotNull('profile_photo')
+                            ->whereNotNull('phone')->where('phone', '!=', '')
+                            ->whereNotNull('address')->where('address', '!=', '')
+                            ->whereNotNull('institution')->where('institution', '!=', '')
+                            ->has('teacherCertificates');
+                    });
+                });
+            }
+        }
+
+
         return view('admin.users.index', compact('users'));
     }
 

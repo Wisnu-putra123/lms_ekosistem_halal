@@ -132,7 +132,7 @@
                             </div>
 
                             <div class="flex items-center justify-between sm:justify-end space-x-2 flex-shrink-0">
-                                <a href="{{ $task['route'] }}" class="px-4 py-2 bg-[#123F35] hover:bg-[#28745B] text-white rounded-xl text-xs font-bold transition shadow-xs">
+                                <a href="{{ $task['route'] }}" class="px-4 py-2 bg-[#28745B] hover:bg-[#123F35] text-white rounded-xl text-xs font-bold transition shadow-xs">
                                     {{ $task['status_badge'] === 'unassessed' ? 'Lihat Kiriman →' : ($task['status_badge'] === 'failed' ? 'Coba Lagi →' : 'Kerjakan →') }}
                                 </a>
                             </div>

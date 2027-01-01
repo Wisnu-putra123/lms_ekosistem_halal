@@ -22,8 +22,6 @@
             <div class="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
                 <div>
                     <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-emerald-100 text-xs font-medium mb-3">
-                        <span>Admin Panel</span>
-                        <span>•</span>
                         <span>Kepesertaan Pelatihan</span>
                     </div>
                     <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">
@@ -38,8 +36,8 @@
                     
                     <button type="button"
                             @click="openEnrollModal = true"
-                            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white text-[#123F35] hover:bg-emerald-50 text-sm font-semibold shadow-sm transition cursor-pointer">
-                        <svg class="w-4 h-4 text-[#28745B]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/20 text-sm font-semibold backdrop-blur-xs transition cursor-pointer">
+                        <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/>
                         </svg>
                         Daftarkan Peserta
@@ -151,27 +149,29 @@
         </div>
 
         {{-- Filter & Pencarian --}}
-        <div class="bg-[#F7F5EE] rounded-2xl p-5 border border-gray-200/80 shadow-xs">
-            <form method="GET" action="{{ route('admin.enrollments.index') }}" class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
-                <div class="md:col-span-4">
-                    <label for="search" class="block text-xs font-semibold text-gray-700 mb-1.5">Cari Peserta / Pelatihan</label>
+        <div class="bg-[#F7F5EE] rounded-2xl border border-slate-300 p-4 sm:p-5 shadow-2xs">
+            <form method="GET" action="{{ route('admin.enrollments.index') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+                <div class="sm:col-span-2 lg:col-span-4">
+                    <label for="search" class="block text-[11px] font-bold text-[#123F35] mb-1">Cari Peserta / Pelatihan</label>
                     <div class="relative">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                            </svg>
+                        </span>
                         <input type="text"
                                name="search"
                                id="search"
                                value="{{ request('search') }}"
                                placeholder="Nama, email, NIK, atau kode kelas..."
-                               class="w-full pl-9 pr-3 py-2.5 bg-white text-sm rounded-xl border border-gray-300 focus:border-[#28745B] focus:ring-2 focus:ring-[#28745B]/20 transition">
-                        <svg class="w-4 h-4 text-gray-400 absolute left-3 top-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-                        </svg>
+                               class="w-full pl-9 pr-3 py-2.5 bg-white border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#28745B] focus:bg-white transition">
                     </div>
                 </div>
 
-                <div class="md:col-span-3">
-                    <label for="course_id" class="block text-xs font-semibold text-gray-700 mb-1.5">Pelatihan</label>
+                <div class="lg:col-span-3">
+                    <label for="course_id" class="block text-[11px] font-bold text-[#123F35] mb-1">Pelatihan</label>
                     <select name="course_id" id="course_id"
-                            class="w-full py-2.5 px-3 bg-white text-sm rounded-xl border border-gray-300 focus:border-[#28745B] focus:ring-2 focus:ring-[#28745B]/20 transition">
+                            class="w-full px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-[#123F35] focus:outline-none focus:ring-2 focus:ring-[#28745B] focus:bg-white transition cursor-pointer">
                         <option value="">Semua Pelatihan</option>
                         @foreach ($courses as $course)
                             <option value="{{ $course->id }}" @selected(request('course_id') == $course->id)>
@@ -181,10 +181,10 @@
                     </select>
                 </div>
 
-                <div class="md:col-span-2">
-                    <label for="status" class="block text-xs font-semibold text-gray-700 mb-1.5">Status Kepesertaan</label>
+                <div class="lg:col-span-2">
+                    <label for="status" class="block text-[11px] font-bold text-[#123F35] mb-1">Status Kepesertaan</label>
                     <select name="status" id="status"
-                            class="w-full py-2.5 px-3 bg-white text-sm rounded-xl border border-gray-300 focus:border-[#28745B] focus:ring-2 focus:ring-[#28745B]/20 transition">
+                            class="w-full px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-[#123F35] focus:outline-none focus:ring-2 focus:ring-[#28745B] focus:bg-white transition cursor-pointer">
                         <option value="">Semua Status</option>
                         <option value="active" @selected(request('status') === 'active')>Aktif</option>
                         <option value="completed" @selected(request('status') === 'completed')>Selesai</option>
@@ -194,11 +194,11 @@
                     </select>
                 </div>
 
-                <div class="md:col-span-3 flex items-end gap-2">
+                <div class="sm:col-span-2 lg:col-span-3 flex items-end space-x-2">
                     <div class="flex-1">
-                        <label for="access_status" class="block text-xs font-semibold text-gray-700 mb-1.5">Masa Akses</label>
+                        <label for="access_status" class="block text-[11px] font-bold text-[#123F35] mb-1">Masa Akses</label>
                         <select name="access_status" id="access_status"
-                                class="w-full py-2.5 px-3 bg-white text-sm rounded-xl border border-gray-300 focus:border-[#28745B] focus:ring-2 focus:ring-[#28745B]/20 transition">
+                                class="w-full px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-[#123F35] focus:outline-none focus:ring-2 focus:ring-[#28745B] focus:bg-white transition cursor-pointer">
                             <option value="">Semua Akses</option>
                             <option value="unlimited" @selected(request('access_status') === 'unlimited')>Tanpa Batas</option>
                             <option value="active_limited" @selected(request('access_status') === 'active_limited')>Berbatas (Aktif)</option>
@@ -207,22 +207,21 @@
                     </div>
 
                     <button type="submit"
-                            class="px-4 py-2.5 rounded-xl bg-[#28745B] text-white text-sm font-semibold hover:bg-[#439479] transition shadow-2xs cursor-pointer">
+                            class="bg-[#28745B] hover:bg-[#3d8e73] text-white px-4 py-2.5 rounded-xl text-xs font-bold transition shadow-2xs cursor-pointer">
                         Filter
                     </button>
 
                     @if (request()->hasAny(['search', 'course_id', 'status', 'access_status']))
                         <a href="{{ route('admin.enrollments.index') }}"
                            title="Reset Filter"
-                           class="p-2.5 rounded-xl border bg-white border-gray-300 text-gray-600 hover:bg-gray-100 transition">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-                            </svg>
+                           class="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-600 hover:bg-slate-100 transition text-center whitespace-nowrap">
+                            Reset
                         </a>
                     @endif
                 </div>
             </form>
         </div>
+
 
         {{-- Tabel Daftar Enrollment --}}
         <div class="bg-white rounded-2xl border border-gray-200/80 shadow-xs overflow-hidden">

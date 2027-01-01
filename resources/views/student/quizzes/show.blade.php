@@ -218,8 +218,8 @@
                 <tbody class="divide-y divide-slate-300 text-xs text-slate-700">
                     @forelse($attempts as $att)
                         <tr class="hover:bg-[#F7F5EE]/40 transition">
-                            <td class="py-3.5 px-4 sm:px-6 font-bold text-[#123F35]">
-                                <span class="px-2.5 py-1 bg-[#123F35] text-white rounded-lg text-xs">
+                            <td class="py-3.5 px-4 sm:px-6 font-bold text-[#123F35] whitespace-nowrap">
+                                <span class="inline-flex items-center whitespace-nowrap px-2.5 py-1 bg-[#123F35] text-white rounded-lg text-xs">
                                     Attempt #{{ $att->attempt_number }}
                                 </span>
                             </td>
