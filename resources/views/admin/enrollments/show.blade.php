@@ -4,7 +4,13 @@
 
 @section('content')
 @php
-    $progressPercent = round($enrollment->progress->progress_percentage ?? 0);
+    $isSnapshot = $isSnapshot ?? false;
+    $snapshotData = $snapshot ?? null;
+
+    $progressPercent = $isSnapshot
+        ? 100
+        : round($enrollment->progress->progress_percentage ?? 0);
+
     $isExpired = $enrollment->access_expires_at && $enrollment->access_expires_at->isPast();
     $initialAccessMode = old('access_mode', $enrollment->access_expires_at ? 'limited' : 'unlimited');
     $defaultExpiresAt = old('access_expires_at', $enrollment->access_expires_at ? $enrollment->access_expires_at->format('Y-m-d\TH:i') : '');
@@ -14,6 +20,29 @@
     $proofName = $proofMedia->file_name ?? $proofMedia->original_name ?? basename($proofMedia->file_path ?? 'Bukti Pembayaran');
     $proofMime = $proofMedia->mime_type ?? '';
     $showPaymentCard = $paymentAmount > 0 || $proofMedia || in_array($enrollment->status, ['pending', 'rejected']);
+
+    // Kelompokkan item snapshot berdasarkan meeting_id jika mode Snapshot aktif
+    $snapshotGroupedMeetings = collect();
+    if ($isSnapshot && !empty($snapshotData['items'])) {
+        $snapshotGroupedMeetings = collect($snapshotData['items'])
+            ->groupBy('meeting_id')
+            ->map(function ($items, $meetingId) {
+                $first = $items->first();
+                return [
+                    'id'             => $meetingId ?? 0,
+                    'meeting_number' => $first['meeting_number'] ?? '-',
+                    'title'          => $first['meeting_title'] ?? 'Umum',
+                    'items'          => $items->values(),
+                ];
+            })
+            ->sortBy('meeting_number')
+            ->values();
+    }
+
+    // Daftar ID pertemuan untuk fitur Expand / Collapse All
+    $meetingIds = $isSnapshot
+        ? $snapshotGroupedMeetings->pluck('id')->values()->all()
+        : ($enrollment->course->meetings ?? collect())->pluck('id')->values()->all();
 @endphp
 
 <div class="min-h-screen bg-white py-8 px-4 sm:px-6 lg:px-8"
@@ -24,6 +53,24 @@
         previewTitle: '',
         previewType: 'other',
         rejectModal: false,
+        allMeetingIds: @js($meetingIds),
+        openMeetings: @js($meetingIds),
+        toggleMeeting(id) {
+            if (this.openMeetings.includes(id)) {
+                this.openMeetings = this.openMeetings.filter(mId => mId !== id);
+            } else {
+                this.openMeetings.push(id);
+            }
+        },
+        isMeetingOpen(id) {
+            return this.openMeetings.includes(id);
+        },
+        expandAllMeetings() {
+            this.openMeetings = [...this.allMeetingIds];
+        },
+        collapseAllMeetings() {
+            this.openMeetings = [];
+        },
         openPreview(url, title, mimeOrExt) {
             this.previewUrl = url;
             this.previewTitle = title;
@@ -63,6 +110,11 @@
                         <span class="px-2.5 py-0.5 rounded-full bg-white/15 text-white font-semibold">
                             Detail #{{ $enrollment->id }}
                         </span>
+                        @if ($isSnapshot)
+                            <span class="px-2.5 py-0.5 rounded-full bg-[#E7C982] text-amber-950 font-bold">
+                                Data Arsip
+                            </span>
+                        @endif
                     </nav>
 
                     <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">
@@ -80,16 +132,19 @@
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2.5 shrink-0">
-                    <form method="POST" action="{{ route('admin.enrollments.recalculate', $enrollment) }}">
-                        @csrf
-                        <button type="submit"
-                                class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white text-[#123F35] hover:bg-emerald-50 text-sm font-semibold shadow-sm transition cursor-pointer">
-                            <svg class="w-4 h-4 text-[#28745B]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
-                            </svg>
-                            Hitung Ulang Progres
-                        </button>
-                    </form>
+                    {{-- Tombol Hitung Ulang Progres hanya tampil jika belum completed/beku --}}
+                    @if (!$isSnapshot)
+                        <form method="POST" action="{{ route('admin.enrollments.recalculate', $enrollment) }}">
+                            @csrf
+                            <button type="submit"
+                                    class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-transparent border border-white/40 text-white hover:bg-white/10 text-sm font-semibold transition cursor-pointer">
+                                <svg class="w-4 h-4 text-emerald-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                                </svg>
+                                Hitung Ulang Progres
+                            </button>
+                        </form>
+                    @endif
 
                     <form method="POST"
                           action="{{ route('admin.enrollments.purgeFiles', $enrollment) }}"
@@ -188,17 +243,47 @@
                             <span class="text-gray-500">Tanggal Selesai</span>
                             <span class="font-medium text-gray-800">{{ optional($enrollment->completed_at)->format('d M Y, H:i') ?? '-' }}</span>
                         </div>
-                        <div class="flex justify-between items-center py-1.5">
-                            <span class="text-gray-500">Status Sertifikat</span>
-                            @if ($enrollment->certificate)
-                                <span class="px-2.5 py-0.5 rounded-full font-semibold {{ $enrollment->certificate->status === 'published' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200' }}">
-                                    {{ ucfirst($enrollment->certificate->status) }}
-                                    @if ($enrollment->certificate->certificate_number)
-                                        ({{ $enrollment->certificate->certificate_number }})
-                                    @endif
-                                </span>
-                            @else
-                                <span class="text-gray-400">Belum diterbitkan</span>
+
+                        {{-- Nilai Akhir (Tampil jika course sudah selesai / completed) --}}
+                        @if ($enrollment->status === 'completed')
+                            <div class="flex justify-between items-center py-1.5 border-b border-gray-100">
+                                <span class="text-gray-500 font-semibold">Nilai Akhir</span>
+                                @if (!is_null($finalScore))
+                                    <span class="px-2.5 py-0.5 rounded-lg bg-[#123F35] text-white font-bold text-sm">
+                                        {{ number_format((float) $finalScore, 2) }}
+                                    </span>
+                                @else
+                                    <span class="text-gray-400 italic">Belum tersedia</span>
+                                @endif
+                            </div>
+                        @endif
+
+                        {{-- Status & Link Preview Sertifikat --}}
+                        <div class="py-1.5 space-y-2">
+                            <div class="flex justify-between items-center gap-2">
+                                <span class="text-gray-500 shrink-0">Status Sertifikat</span>
+                                @if ($enrollment->certificate)
+                                    <span class="px-2.5 py-0.5 rounded-full font-semibold text-right {{ $enrollment->certificate->status === 'published' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200' }}">
+                                        {{ ucfirst($enrollment->certificate->status) }}
+                                        @if ($enrollment->certificate->certificate_number)
+                                            ({{ $enrollment->certificate->certificate_number }})
+                                        @endif
+                                    </span>
+                                @else
+                                    <span class="text-gray-400">Belum diterbitkan</span>
+                                @endif
+                            </div>
+
+                            @if ($certificatePreviewUrl)
+                                <a href="{{ $certificatePreviewUrl }}"
+                                   target="_blank"
+                                   rel="noopener noreferrer"
+                                   class="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[#123F35] border border-emerald-200 font-semibold transition">
+                                    <svg class="w-4 h-4 text-[#28745B]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
+                                    </svg>
+                                    <span>Lihat Sertifikat (Tab Baru)</span>
+                                </a>
                             @endif
                         </div>
 
@@ -212,7 +297,11 @@
                                 <div class="h-2.5 rounded-full transition-all duration-300 {{ $progressPercent >= 100 ? 'bg-emerald-600' : 'bg-[#28745B]' }}"
                                      style="width: {{ min(100, max(0, $progressPercent)) }}%"></div>
                             </div>
-                            @if ($enrollment->progress?->last_activity_at)
+                            @if ($isSnapshot && !empty($snapshotData['captured_at']))
+                                <p class="mt-1.5 text-[11px] text-amber-700 font-medium">
+                                    Dibekukan pada: {{ \Carbon\Carbon::parse($snapshotData['captured_at'])->format('d M Y H:i') }}
+                                </p>
+                            @elseif ($enrollment->progress?->last_activity_at)
                                 <p class="mt-1.5 text-[11px] text-gray-400">
                                     Aktivitas terakhir: {{ $enrollment->progress->last_activity_at->format('d M Y H:i') }} ({{ $enrollment->progress->last_activity_at->diffForHumans() }})
                                 </p>
@@ -403,249 +492,471 @@
                 </div>
             </div>
 
-            {{-- KOLOM KANAN: Rincian Pertemuan, Tugas, Submission, & Kuis (8 Kolom) --}}
+            {{-- KOLOM KANAN: Rincian Pertemuan, Materi, Tugas, Submission, & Kuis (8 Kolom) --}}
             <div class="lg:col-span-8 space-y-5">
 
-                @forelse ($enrollment->course->meetings ?? [] as $meeting)
-                    <div class="bg-white rounded-2xl border border-gray-200/80 shadow-xs overflow-hidden">
-                        {{-- Header Pertemuan --}}
-                        <div class="px-6 py-4 bg-[#28745B] text-white flex flex-wrap items-center justify-between gap-2">
-                            <div>
-                                <span class="text-xs font-bold uppercase tracking-wider text-emerald-100">
-                                    Pertemuan {{ $meeting->meeting_number }}
+                {{-- Banner Informasi Mode Snapshot Beku --}}
+                @if ($isSnapshot)
+                    <div class="rounded-2xl bg-amber-50 border border-amber-200 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="space-y-0.5">
+                            <div class="flex items-center gap-2">
+                                <span class="px-2 py-0.5 rounded-md bg-amber-200/80 text-amber-900 text-[10px] font-extrabold uppercase tracking-wider">
+                                    Snapshot Transkrip Beku
                                 </span>
-                                <h3 class="text-base font-bold text-white">
-                                    {{ $meeting->title }}
-                                </h3>
+                                @if (!empty($snapshotData['captured_at']))
+                                    <span class="text-[11px] text-amber-700 font-medium">
+                                        {{ \Carbon\Carbon::parse($snapshotData['captured_at'])->format('d M Y, H:i') }}
+                                    </span>
+                                @endif
                             </div>
-                            <span class="px-2.5 py-1 rounded-lg bg-white/15 border border-white/20 text-xs font-medium text-white">
-                                {{ $meeting->materials->count() }} Materi &bull; {{ $meeting->assignments->count() }} Tugas/Kuis
-                            </span>
+                            <p class="text-xs text-amber-800 leading-relaxed">
+                                Data nilai dan daftar evaluasi di bawah ini diambil dari arsip yang dibekukan saat peserta lulus, sehingga <strong>tidak terpengaruh</strong> oleh perubahan struktur pertemuan, tugas, atau kuis di kelas saat ini.
+                            </p>
                         </div>
+                        <div class="flex items-center gap-3 shrink-0 text-xs">
+                            <div class="bg-white border border-amber-200 rounded-xl px-3 py-2 text-center">
+                                <span class="block text-[10px] text-amber-700 font-semibold uppercase">Lulus</span>
+                                <span class="font-bold text-amber-950">{{ $snapshotData['passed_items'] ?? 0 }}/{{ $snapshotData['total_items'] ?? 0 }}</span>
+                            </div>
+                            <div class="bg-white border border-amber-200 rounded-xl px-3 py-2 text-center">
+                                <span class="block text-[10px] text-amber-700 font-semibold uppercase">Rata-rata</span>
+                                <span class="font-bold text-amber-950">{{ number_format((float) ($snapshotData['average_score'] ?? 0), 2) }}</span>
+                            </div>
+                        </div>
+                    </div>
+                @endif
 
-                        <div class="p-6 space-y-5">
-                            @if ($meeting->assignments->isEmpty())
-                                <p class="text-xs text-gray-500 italic">Tidak ada tugas atau kuis pada pertemuan ini.</p>
-                            @else
-                                @foreach ($meeting->assignments as $assignment)
+                {{-- Toolbar Expand / Collapse All Pertemuan --}}
+                @if (!empty($meetingIds))
+                    <div class="flex flex-wrap items-center justify-between gap-3 bg-[#F7F5EE] border border-[#28745B]/20 rounded-2xl px-4 py-3">
+                        <div class="text-xs font-semibold text-[#123F35]">
+                            Daftar Pertemuan ({{ count($meetingIds) }})
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button type="button"
+                                    @click="expandAllMeetings()"
+                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-semibold text-[#123F35] hover:bg-emerald-50 hover:border-[#28745B]/40 transition cursor-pointer">
+                                <svg class="w-3.5 h-3.5 text-[#28745B]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                </svg>
+                                Buka Semua
+                            </button>
+                            <button type="button"
+                                    @click="collapseAllMeetings()"
+                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-semibold text-gray-700 hover:bg-gray-50 transition cursor-pointer">
+                                <svg class="w-3.5 h-3.5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"/>
+                                </svg>
+                                Tutup Semua
+                            </button>
+                        </div>
+                    </div>
+                @endif
+
+                {{-- ========================================================== --}}
+                {{-- MODE 1: DATA BEKU (COMPLETED & PUNYA TRANSCRIPT SNAPSHOT)  --}}
+                {{-- ========================================================== --}}
+                @if ($isSnapshot)
+                    @forelse ($snapshotGroupedMeetings as $sMeeting)
+                        <div class="bg-white rounded-2xl border border-gray-200/80 shadow-xs overflow-hidden">
+                            <button type="button"
+                                    @click="toggleMeeting({{ $sMeeting['id'] }})"
+                                    class="w-full text-left px-6 py-4 bg-[#28745B] hover:bg-[#22644e] text-white flex flex-wrap items-center justify-between gap-3 transition cursor-pointer">
+                                <div>
+                                    <span class="text-xs font-bold uppercase tracking-wider text-emerald-100">
+                                        Pertemuan {{ $sMeeting['meeting_number'] }}
+                                    </span>
+                                    <h3 class="text-base font-bold text-white">
+                                        {{ $sMeeting['title'] }}
+                                    </h3>
+                                </div>
+                                <div class="flex items-center gap-2.5">
+                                    <span class="px-2.5 py-1 rounded-lg bg-white/15 border border-white/20 text-xs font-medium text-white whitespace-nowrap">
+                                        {{ $sMeeting['items']->count() }} Tugas/Kuis (Arsip)
+                                    </span>
+                                    <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-white/15 text-white transition-transform duration-200"
+                                          :class="isMeetingOpen({{ $sMeeting['id'] }}) ? 'rotate-180' : ''">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                        </svg>
+                                    </span>
+                                </div>
+                            </button>
+
+                            <div x-show="isMeetingOpen({{ $sMeeting['id'] }})" x-transition.opacity.duration.150ms class="p-6 space-y-3">
+                                @foreach ($sMeeting['items'] as $item)
                                     @php
-                                        $assignmentSubmissions = $submissions->get($assignment->id, collect());
-                                        $quiz = $assignment->quiz;
-                                        $attempts = $quiz ? $quizAttempts->get($quiz->id, collect()) : collect();
+                                        $isQuiz = ($item['type'] ?? '') === 'quiz';
+                                        $isPassed = (bool) ($item['is_passed'] ?? false);
                                     @endphp
-
-                                    <div class="rounded-xl border border-gray-200 p-4 space-y-4 bg-gray-50/70">
-                                        {{-- Judul Tugas / Kuis --}}
-                                        <div class="flex flex-wrap items-start justify-between gap-2 border-b border-gray-200/80 pb-3">
-                                            <div>
-                                                <div class="flex items-center gap-2">
-                                                    <span class="px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase {{ $quiz ? 'bg-purple-100 text-purple-800' : 'bg-[#123F35]/10 text-[#123F35]' }}">
-                                                        {{ $quiz ? 'Kuis' : 'Tugas' }}
-                                                    </span>
-                                                    <h4 class="text-sm font-bold text-gray-900">{{ $assignment->title }}</h4>
-                                                </div>
-                                                @if ($assignment->due_date)
-                                                    <p class="mt-1 text-xs text-gray-500">
-                                                        Tenggat: {{ \Carbon\Carbon::parse($assignment->due_date)->format('d M Y, H:i') }}
-                                                    </p>
-                                                @endif
+                                    <div class="rounded-xl border border-gray-200 bg-gray-50/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                        <div class="space-y-1 min-w-0">
+                                            <div class="flex flex-wrap items-center gap-2">
+                                                <span class="px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase {{ $isQuiz ? 'bg-purple-100 text-purple-800' : 'bg-[#123F35]/10 text-[#123F35]' }}">
+                                                    {{ $isQuiz ? 'Kuis' : 'Tugas' }}
+                                                </span>
+                                                <h4 class="text-sm font-bold text-gray-900">
+                                                    {{ $item['title'] ?? '-' }}
+                                                </h4>
+                                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold {{ $isPassed ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-rose-100 text-rose-800 border border-rose-200' }}">
+                                                    {{ $isPassed ? 'Lulus' : 'Belum Lulus' }}
+                                                </span>
                                             </div>
-                                            <div class="text-xs text-gray-500 bg-white px-2.5 py-1 rounded-lg border border-gray-200">
-                                                Maks. Nilai: <span class="font-bold text-gray-800">{{ $assignment->max_score ?? 100 }}</span>
-                                            </div>
+                                            <p class="text-xs text-gray-500">
+                                                KKM: <span class="font-semibold text-gray-700">{{ number_format((float) ($item['passing_score'] ?? 0), 1) }}</span>
+                                                &bull; Maks. Nilai: <span class="font-semibold text-gray-700">{{ number_format((float) ($item['max_score'] ?? 100), 1) }}</span>
+                                                &bull; Jumlah Percobaan: <span class="font-semibold text-gray-700">{{ $item['attempt_count'] ?? 0 }}</span>
+                                            </p>
                                         </div>
 
-                                        {{-- JIKA KUIS: Tampilkan Riwayat Quiz Attempts --}}
-                                        @if ($quiz)
-                                            @if ($attempts->isEmpty())
-                                                <p class="text-xs text-gray-500">Peserta belum mengerjakan kuis ini.</p>
-                                            @else
-                                                <div class="space-y-2.5">
-                                                    @foreach ($attempts as $attempt)
-                                                        <div class="bg-white rounded-xl border border-gray-200 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                                            <div class="space-y-1 text-xs">
-                                                                <div class="flex items-center gap-2">
-                                                                    <span class="font-bold text-[#123F35]">Percobaan #{{ $attempt->attempt_number }}</span>
-                                                                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold {{ $attempt->status === 'submitted' || $attempt->status === 'graded' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200' }}">
-                                                                        {{ ucfirst($attempt->status) }}
-                                                                    </span>
-                                                                </div>
-                                                                <div class="text-gray-500">
-                                                                    Mulai: {{ optional($attempt->started_at)->format('d M Y H:i') ?? '-' }}
-                                                                    @if ($attempt->submitted_at)
-                                                                        &bull; Selesai: {{ $attempt->submitted_at->format('d M Y H:i') }}
-                                                                    @endif
-                                                                </div>
-                                                            </div>
+                                        <div class="bg-white rounded-xl border border-gray-200 px-4 py-2 text-right shrink-0">
+                                            <span class="block text-[10px] font-semibold text-gray-400 uppercase">Nilai Terbaik</span>
+                                            <span class="text-lg font-bold text-[#123F35]">
+                                                {{ !is_null($item['best_score'] ?? null) ? number_format((float) $item['best_score'], 2) : '-' }}
+                                            </span>
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                    @empty
+                        <div class="bg-white rounded-2xl border border-gray-200/80 p-10 text-center">
+                            <p class="text-sm font-semibold text-gray-700">Tidak ada item evaluasi yang tercatat pada arsip transkrip ini.</p>
+                        </div>
+                    @endforelse
 
-                                                            <div class="flex items-center gap-3">
-                                                                <div class="text-right">
-                                                                    <span class="text-[11px] text-gray-400 block">Skor</span>
-                                                                    <span class="text-sm font-bold text-[#123F35]">
-                                                                        {{ !is_null($attempt->score) ? number_format($attempt->score, 1) : '-' }}
-                                                                    </span>
-                                                                </div>
+                {{-- ========================================================== --}}
+                {{-- MODE 2: DATA LIVE (ACTIVE / BELUM ADA SNAPSHOT)            --}}
+                {{-- ========================================================== --}}
+                @else
+                    @forelse ($enrollment->course->meetings ?? [] as $meeting)
+                        @php
+                            $viewedInMeetingCount = $meeting->materials->filter(function ($mat) use ($viewedMaterials) {
+                                return $viewedMaterials->has($mat->id);
+                            })->count();
+                        @endphp
+                        <div class="bg-white rounded-2xl border border-gray-200/80 shadow-xs overflow-hidden">
+                            {{-- Header Pertemuan (Klik untuk Collapse / Expand) --}}
+                            <button type="button"
+                                    @click="toggleMeeting({{ $meeting->id }})"
+                                    class="w-full text-left px-6 py-4 bg-[#28745B] hover:bg-[#22644e] text-white flex flex-wrap items-center justify-between gap-3 transition cursor-pointer">
+                                <div>
+                                    <span class="text-xs font-bold uppercase tracking-wider text-emerald-100">
+                                        Pertemuan {{ $meeting->meeting_number }}
+                                    </span>
+                                    <h3 class="text-base font-bold text-white">
+                                        {{ $meeting->title }}
+                                    </h3>
+                                </div>
+                                <div class="flex items-center gap-2.5">
+                                    <span class="px-2.5 py-1 rounded-lg bg-white/15 border border-white/20 text-xs font-medium text-white whitespace-nowrap">
+                                        {{ $viewedInMeetingCount }}/{{ $meeting->materials->count() }} Materi &bull; {{ $meeting->assignments->count() }} Tugas/Kuis
+                                    </span>
+                                    <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-white/15 text-white transition-transform duration-200"
+                                          :class="isMeetingOpen({{ $meeting->id }}) ? 'rotate-180' : ''">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                        </svg>
+                                    </span>
+                                </div>
+                            </button>
 
-                                                                <form method="POST"
-                                                                      action="{{ route('admin.enrollments.quizAttempts.reset', [$enrollment, $attempt]) }}"
-                                                                      onsubmit="return confirm('Reset percobaan kuis #{{ $attempt->attempt_number }} ini? Data jawaban pada percobaan ini akan dihapus permanen.')">
-                                                                    @csrf
-                                                                    @method('DELETE')
-                                                                    <button type="submit"
-                                                                            class="px-3 py-1.5 rounded-lg border border-red-200 bg-red-50 text-red-700 text-xs font-semibold hover:bg-red-600 hover:text-white transition">
-                                                                        Reset Attempt
-                                                                    </button>
-                                                                </form>
-                                                            </div>
-                                                        </div>
-                                                    @endforeach
+                            {{-- Isi Pertemuan --}}
+                            <div x-show="isMeetingOpen({{ $meeting->id }})" x-transition.opacity.duration.150ms class="p-6 space-y-5">
+
+                                {{-- Daftar Materi yang Sudah / Belum Dipelajari --}}
+                                <div class="space-y-2.5">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <h4 class="text-xs font-bold uppercase tracking-wider text-[#123F35]">
+                                            Materi Pembelajaran
+                                        </h4>
+                                        <span class="text-[11px] font-semibold text-gray-500">
+                                            {{ $viewedInMeetingCount }} dari {{ $meeting->materials->count() }} materi dipelajari
+                                        </span>
+                                    </div>
+
+                                    @if ($meeting->materials->isEmpty())
+                                        <p class="text-xs text-gray-500 italic">Tidak ada materi pada pertemuan ini.</p>
+                                    @else
+                                        <div class="divide-y divide-gray-100 rounded-xl border border-gray-200 overflow-hidden bg-gray-50/50">
+                                            @foreach ($meeting->materials as $material)
+                                                @php
+                                                    $materialView = $viewedMaterials->get($material->id);
+                                                    $isViewed = !is_null($materialView);
+                                                @endphp
+                                                <div class="px-4 py-3 flex flex-wrap items-center justify-between gap-2 bg-white hover:bg-gray-50/80 transition">
+                                                    <div class="flex items-center gap-3 min-w-0">
+                                                        @if ($isViewed)
+                                                            <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700" title="Sudah dipelajari">
+                                                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                                                                </svg>
+                                                            </span>
+                                                        @else
+                                                            <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-400" title="Belum dipelajari">
+                                                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                                    <circle cx="12" cy="12" r="8"/>
+                                                                </svg>
+                                                            </span>
+                                                        @endif
+                                                        <span class="text-xs sm:text-sm font-medium text-gray-800 truncate">
+                                                            {{ $material->title }}
+                                                        </span>
+                                                    </div>
+
+                                                    <div class="flex items-center gap-2 shrink-0 text-[11px]">
+                                                        @if ($isViewed)
+                                                            <span class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold whitespace-nowrap">
+                                                                Sudah dipelajari
+                                                            </span>
+                                                            @if ($materialView->viewed_at)
+                                                                <span class="text-gray-400 whitespace-nowrap">
+                                                                    {{ \Carbon\Carbon::parse($materialView->viewed_at)->format('d M Y, H:i') }}
+                                                                </span>
+                                                            @endif
+                                                        @else
+                                                            <span class="px-2.5 py-0.5 rounded-full bg-gray-100 text-gray-500 font-medium whitespace-nowrap">
+                                                                Belum dipelajari
+                                                            </span>
+                                                        @endif
+                                                    </div>
                                                 </div>
-                                            @endif
+                                            @endforeach
+                                        </div>
+                                    @endif
+                                </div>
 
-                                        {{-- JIKA TUGAS: Tampilkan Riwayat Submissions, File Jawaban, & Feedback --}}
-                                        @else
-                                            @if ($assignmentSubmissions->isEmpty())
-                                                <p class="text-xs text-gray-500">Peserta belum mengumpulkan tugas ini.</p>
-                                            @else
-                                                <div class="space-y-3">
-                                                    @foreach ($assignmentSubmissions as $sub)
-                                                        <div class="bg-white rounded-xl border border-gray-200 p-4 space-y-3">
-                                                            {{-- Header Submission --}}
-                                                            <div class="flex flex-wrap items-center justify-between gap-2">
-                                                                <div class="flex items-center gap-2 text-xs">
-                                                                    <span class="font-bold text-[#123F35]">Submission #{{ $sub->attempt_number }}</span>
-                                                                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold
-                                                                        {{ $sub->status === 'graded' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : ($sub->status === 'returned' ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-blue-50 text-blue-700 border border-blue-200') }}">
-                                                                        {{ ucfirst($sub->status) }}
-                                                                    </span>
-                                                                    @if ($sub->submitted_at)
-                                                                        <span class="text-gray-400">
-                                                                            Dikumpulkan: {{ $sub->submitted_at->format('d M Y H:i') }}
-                                                                        </span>
-                                                                    @endif
-                                                                </div>
+                                {{-- Daftar Tugas & Kuis --}}
+                                <div class="space-y-3 pt-2 border-t border-gray-100">
+                                    <h4 class="text-xs font-bold uppercase tracking-wider text-[#123F35]">
+                                        Tugas &amp; Kuis
+                                    </h4>
 
-                                                                <div class="flex items-center gap-3">
-                                                                    <div class="text-xs">
-                                                                        Nilai:
-                                                                        <span class="font-bold text-sm text-[#123F35]">
-                                                                            {{ !is_null($sub->score) ? number_format($sub->score, 1) : 'Belum dinilai' }}
-                                                                        </span>
+                                    @if ($meeting->assignments->isEmpty())
+                                        <p class="text-xs text-gray-500 italic">Tidak ada tugas atau kuis pada pertemuan ini.</p>
+                                    @else
+                                        @foreach ($meeting->assignments as $assignment)
+                                            @php
+                                                $assignmentSubmissions = $submissions->get($assignment->id, collect());
+                                                $quiz = $assignment->quiz;
+                                                $attempts = $quiz ? $quizAttempts->get($quiz->id, collect()) : collect();
+                                            @endphp
+
+                                            <div class="rounded-xl border border-gray-200 p-4 space-y-4 bg-gray-50/70">
+                                                {{-- Judul Tugas / Kuis --}}
+                                                <div class="flex flex-wrap items-start justify-between gap-2 border-b border-gray-200/80 pb-3">
+                                                    <div>
+                                                        <div class="flex items-center gap-2">
+                                                            <span class="px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase {{ $quiz ? 'bg-purple-100 text-purple-800' : 'bg-[#123F35]/10 text-[#123F35]' }}">
+                                                                {{ $quiz ? 'Kuis' : 'Tugas' }}
+                                                            </span>
+                                                            <h4 class="text-sm font-bold text-gray-900">{{ $assignment->title }}</h4>
+                                                        </div>
+                                                        @if ($assignment->due_date)
+                                                            <p class="mt-1 text-xs text-gray-500">
+                                                                Tenggat: {{ \Carbon\Carbon::parse($assignment->due_date)->format('d M Y, H:i') }}
+                                                            </p>
+                                                        @endif
+                                                    </div>
+                                                    <div class="text-xs text-gray-500 bg-white px-2.5 py-1 rounded-lg border border-gray-200">
+                                                        Maks. Nilai: <span class="font-bold text-gray-800">{{ $assignment->max_score ?? 100 }}</span>
+                                                    </div>
+                                                </div>
+
+                                                {{-- JIKA KUIS: Tampilkan Riwayat Quiz Attempts --}}
+                                                @if ($quiz)
+                                                    @if ($attempts->isEmpty())
+                                                        <p class="text-xs text-gray-500">Peserta belum mengerjakan kuis ini.</p>
+                                                    @else
+                                                        <div class="space-y-2.5">
+                                                            @foreach ($attempts as $attempt)
+                                                                <div class="bg-white rounded-xl border border-gray-200 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                                                    <div class="space-y-1 text-xs">
+                                                                        <div class="flex items-center gap-2">
+                                                                            <span class="font-bold text-[#123F35]">Percobaan #{{ $attempt->attempt_number }}</span>
+                                                                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold {{ $attempt->status === 'submitted' || $attempt->status === 'graded' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200' }}">
+                                                                                {{ ucfirst($attempt->status) }}
+                                                                            </span>
+                                                                        </div>
+                                                                        <div class="text-gray-500">
+                                                                            Mulai: {{ optional($attempt->started_at)->format('d M Y H:i') ?? '-' }}
+                                                                            @if ($attempt->submitted_at)
+                                                                                &bull; Selesai: {{ $attempt->submitted_at->format('d M Y H:i') }}
+                                                                            @endif
+                                                                        </div>
                                                                     </div>
 
-                                                                    <form method="POST"
-                                                                          action="{{ route('admin.enrollments.submissions.reset', [$enrollment, $sub]) }}"
-                                                                          onsubmit="return confirm('Hapus & reset submission #{{ $sub->attempt_number }} ini beserta seluruh berkas lampirannya?')">
-                                                                        @csrf
-                                                                        @method('DELETE')
-                                                                        <button type="submit"
-                                                                                class="px-2.5 py-1 rounded-lg border border-red-200 bg-red-50 text-red-700 text-xs font-semibold hover:bg-red-600 hover:text-white transition">
-                                                                            Reset Submission
-                                                                        </button>
-                                                                    </form>
-                                                                </div>
-                                                            </div>
+                                                                    <div class="flex items-center gap-3">
+                                                                        <div class="text-right">
+                                                                            <span class="text-[11px] text-gray-400 block">Skor</span>
+                                                                            <span class="text-sm font-bold text-[#123F35]">
+                                                                                {{ !is_null($attempt->score) ? number_format($attempt->score, 1) : '-' }}
+                                                                            </span>
+                                                                        </div>
 
-                                                            {{-- Teks Jawaban Peserta --}}
-                                                            @if (!empty($sub->submission_text))
-                                                                <div class="p-3 rounded-lg bg-gray-50 border border-gray-100 text-xs text-gray-700 whitespace-pre-line">
-                                                                    <span class="block text-[11px] font-semibold text-gray-400 uppercase mb-1">Catatan / Jawaban Teks Peserta:</span>
-                                                                    {{ $sub->submission_text }}
+                                                                        <form method="POST"
+                                                                              action="{{ route('admin.enrollments.quizAttempts.reset', [$enrollment, $attempt]) }}"
+                                                                              onsubmit="return confirm('Reset percobaan kuis #{{ $attempt->attempt_number }} ini? Data jawaban pada percobaan ini akan dihapus permanen.')">
+                                                                            @csrf
+                                                                            @method('DELETE')
+                                                                            <button type="submit"
+                                                                                    class="px-3 py-1.5 rounded-lg border border-red-200 bg-red-50 text-red-700 text-xs font-semibold hover:bg-red-600 hover:text-white transition cursor-pointer">
+                                                                                Reset Attempt
+                                                                            </button>
+                                                                        </form>
+                                                                    </div>
                                                                 </div>
-                                                            @endif
+                                                            @endforeach
+                                                        </div>
+                                                    @endif
 
-                                                            {{-- Lampiran Berkas Jawaban Peserta --}}
-                                                            @if ($sub->attachments->isNotEmpty())
-                                                                <div>
-                                                                    <span class="block text-[11px] font-semibold text-gray-500 mb-1.5">Berkas Jawaban Peserta:</span>
-                                                                    <div class="flex flex-wrap gap-2">
-                                                                        @foreach ($sub->attachments as $att)
-                                                                            @php
-                                                                                $media = $att->media;
-                                                                                $fileUrl = $media && $media->file_path ? asset('storage/' . $media->file_path) : '#';
-                                                                                $fileName = $media->original_name ?? basename($media->file_path ?? 'Berkas Jawaban');
-                                                                                $mimeType = $media->mime_type ?? '';
-                                                                            @endphp
-                                                                            <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-gray-200 bg-gray-50 text-xs">
-                                                                                <span class="font-medium text-gray-800 max-w-[200px] truncate" title="{{ $fileName }}">
-                                                                                    {{ $fileName }}
+                                                {{-- JIKA TUGAS: Tampilkan Riwayat Submissions, File Jawaban, & Feedback --}}
+                                                @else
+                                                    @if ($assignmentSubmissions->isEmpty())
+                                                        <p class="text-xs text-gray-500">Peserta belum mengumpulkan tugas ini.</p>
+                                                    @else
+                                                        <div class="space-y-3">
+                                                            @foreach ($assignmentSubmissions as $sub)
+                                                                <div class="bg-white rounded-xl border border-gray-200 p-4 space-y-3">
+                                                                    {{-- Header Submission --}}
+                                                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                                                        <div class="flex items-center gap-2 text-xs">
+                                                                            <span class="font-bold text-[#123F35]">Submission #{{ $sub->attempt_number }}</span>
+                                                                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold
+                                                                                {{ $sub->status === 'graded' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : ($sub->status === 'returned' ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-blue-50 text-blue-700 border border-blue-200') }}">
+                                                                                {{ ucfirst($sub->status) }}
+                                                                            </span>
+                                                                            @if ($sub->submitted_at)
+                                                                                <span class="text-gray-400">
+                                                                                    Dikumpulkan: {{ $sub->submitted_at->format('d M Y H:i') }}
                                                                                 </span>
-                                                                                @if ($fileUrl !== '#')
-                                                                                    <button type="button"
-                                                                                            @click="openPreview('{{ $fileUrl }}', '{{ addslashes($fileName) }}', '{{ $mimeType }}')"
-                                                                                            class="text-[#28745B] hover:underline font-semibold">
-                                                                                        Preview
-                                                                                    </button>
-                                                                                    <a href="{{ $fileUrl }}" download="{{ $fileName }}"
-                                                                                       class="text-gray-600 hover:text-gray-900 font-semibold">
-                                                                                        Unduh
-                                                                                    </a>
+                                                                            @endif
+                                                                        </div>
+
+                                                                        <div class="flex items-center gap-3">
+                                                                            <div class="text-xs">
+                                                                                Nilai:
+                                                                                <span class="font-bold text-sm text-[#123F35]">
+                                                                                    {{ !is_null($sub->score) ? number_format($sub->score, 1) : 'Belum dinilai' }}
+                                                                                </span>
+                                                                            </div>
+
+                                                                            <form method="POST"
+                                                                                  action="{{ route('admin.enrollments.submissions.reset', [$enrollment, $sub]) }}"
+                                                                                  onsubmit="return confirm('Hapus & reset submission #{{ $sub->attempt_number }} ini beserta seluruh berkas lampirannya?')">
+                                                                                @csrf
+                                                                                @method('DELETE')
+                                                                                <button type="submit"
+                                                                                        class="px-2.5 py-1 rounded-lg border border-red-200 bg-red-50 text-red-700 text-xs font-semibold hover:bg-red-600 hover:text-white transition cursor-pointer">
+                                                                                    Reset Submission
+                                                                                </button>
+                                                                            </form>
+                                                                        </div>
+                                                                    </div>
+
+                                                                    {{-- Teks Jawaban Peserta --}}
+                                                                    @if (!empty($sub->submission_text))
+                                                                        <div class="p-3 rounded-lg bg-gray-50 border border-gray-100 text-xs text-gray-700 whitespace-pre-line">
+                                                                            <span class="block text-[11px] font-semibold text-gray-400 uppercase mb-1">Catatan / Jawaban Teks Peserta:</span>
+                                                                            {{ $sub->submission_text }}
+                                                                        </div>
+                                                                    @endif
+
+                                                                    {{-- Lampiran Berkas Jawaban Peserta (Nama File Asli) --}}
+                                                                    @if ($sub->attachments->isNotEmpty())
+                                                                        <div>
+                                                                            <span class="block text-[11px] font-semibold text-gray-500 mb-1.5">Berkas Jawaban Peserta:</span>
+                                                                            <div class="flex flex-wrap gap-2">
+                                                                                @foreach ($sub->attachments as $att)
+                                                                                    @php
+                                                                                        $media = $att->media;
+                                                                                        $fileUrl = $media && $media->file_path ? asset('storage/' . $media->file_path) : '#';
+                                                                                        $fileName = $media->file_name ?? $media->original_name ?? basename($media->file_path ?? 'Berkas Jawaban');
+                                                                                        $mimeType = $media->mime_type ?? '';
+                                                                                    @endphp
+                                                                                    <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-gray-200 bg-gray-50 text-xs">
+                                                                                        <span class="font-medium text-gray-800 max-w-[220px] truncate" title="{{ $fileName }}">
+                                                                                            {{ $fileName }}
+                                                                                        </span>
+                                                                                        @if ($fileUrl !== '#')
+                                                                                            <button type="button"
+                                                                                                    @click="openPreview('{{ $fileUrl }}', '{{ addslashes($fileName) }}', '{{ $mimeType }}')"
+                                                                                                    class="text-[#28745B] hover:underline font-semibold cursor-pointer">
+                                                                                                Preview
+                                                                                            </button>
+                                                                                            <a href="{{ $fileUrl }}" download="{{ $fileName }}"
+                                                                                               class="text-gray-600 hover:text-gray-900 font-semibold">
+                                                                                                Unduh
+                                                                                            </a>
+                                                                                        @endif
+                                                                                    </div>
+                                                                                @endforeach
+                                                                            </div>
+                                                                        </div>
+                                                                    @endif
+
+                                                                    {{-- Feedback Instruktur & Lampiran Feedback (Nama File Asli) --}}
+                                                                    @if (!empty($sub->feedback) || $sub->feedbackAttachments->isNotEmpty())
+                                                                        <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/80 space-y-2 text-xs">
+                                                                            <div class="flex items-center justify-between">
+                                                                                <span class="font-bold text-[#123F35]">
+                                                                                    Feedback Instruktur {{ $sub->grader ? "({$sub->grader->name})" : '' }}
+                                                                                </span>
+                                                                                @if ($sub->graded_at)
+                                                                                    <span class="text-[11px] text-gray-500">{{ $sub->graded_at->format('d M Y H:i') }}</span>
                                                                                 @endif
                                                                             </div>
-                                                                        @endforeach
-                                                                    </div>
-                                                                </div>
-                                                            @endif
 
-                                                            {{-- Feedback Instruktur & Lampiran Feedback --}}
-                                                            @if (!empty($sub->feedback) || $sub->feedbackAttachments->isNotEmpty())
-                                                                <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/80 space-y-2 text-xs">
-                                                                    <div class="flex items-center justify-between">
-                                                                        <span class="font-bold text-[#123F35]">
-                                                                            Feedback Instruktur {{ $sub->grader ? "({$sub->grader->name})" : '' }}
-                                                                        </span>
-                                                                        @if ($sub->graded_at)
-                                                                            <span class="text-[11px] text-gray-500">{{ $sub->graded_at->format('d M Y H:i') }}</span>
-                                                                        @endif
-                                                                    </div>
+                                                                            @if (!empty($sub->feedback))
+                                                                                <p class="text-gray-700 whitespace-pre-line">{{ $sub->feedback }}</p>
+                                                                            @endif
 
-                                                                    @if (!empty($sub->feedback))
-                                                                        <p class="text-gray-700 whitespace-pre-line">{{ $sub->feedback }}</p>
-                                                                    @endif
-
-                                                                    @if ($sub->feedbackAttachments->isNotEmpty())
-                                                                        <div class="pt-1 flex flex-wrap gap-2">
-                                                                            @foreach ($sub->feedbackAttachments as $fbAtt)
-                                                                                @php
-                                                                                    $fbMedia = $fbAtt->media;
-                                                                                    $fbUrl = $fbMedia && $fbMedia->file_path ? asset('storage/' . $fbMedia->file_path) : '#';
-                                                                                    $fbName = $fbMedia->original_name ?? basename($fbMedia->file_path ?? 'Lampiran Feedback');
-                                                                                    $fbMime = $fbMedia->mime_type ?? '';
-                                                                                @endphp
-                                                                                <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-white border border-emerald-200 text-xs">
-                                                                                    <span class="font-medium text-gray-800 max-w-[180px] truncate">{{ $fbName }}</span>
-                                                                                    @if ($fbUrl !== '#')
-                                                                                        <button type="button"
-                                                                                                @click="openPreview('{{ $fbUrl }}', '{{ addslashes($fbName) }}', '{{ $fbMime }}')"
-                                                                                                class="text-[#28745B] hover:underline font-semibold">
-                                                                                            Preview
-                                                                                        </button>
-                                                                                        <a href="{{ $fbUrl }}" download="{{ $fbName }}"
-                                                                                           class="text-gray-600 hover:text-gray-900 font-semibold">
-                                                                                            Unduh
-                                                                                        </a>
-                                                                                    @endif
+                                                                            @if ($sub->feedbackAttachments->isNotEmpty())
+                                                                                <div class="pt-1 flex flex-wrap gap-2">
+                                                                                    @foreach ($sub->feedbackAttachments as $fbAtt)
+                                                                                        @php
+                                                                                            $fbMedia = $fbAtt->media;
+                                                                                            $fbUrl = $fbMedia && $fbMedia->file_path ? asset('storage/' . $fbMedia->file_path) : '#';
+                                                                                            $fbName = $fbMedia->file_name ?? $fbMedia->original_name ?? basename($fbMedia->file_path ?? 'Lampiran Feedback');
+                                                                                            $fbMime = $fbMedia->mime_type ?? '';
+                                                                                        @endphp
+                                                                                        <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-white border border-emerald-200 text-xs">
+                                                                                            <span class="font-medium text-gray-800 max-w-[200px] truncate" title="{{ $fbName }}">{{ $fbName }}</span>
+                                                                                            @if ($fbUrl !== '#')
+                                                                                                <button type="button"
+                                                                                                        @click="openPreview('{{ $fbUrl }}', '{{ addslashes($fbName) }}', '{{ $fbMime }}')"
+                                                                                                        class="text-[#28745B] hover:underline font-semibold cursor-pointer">
+                                                                                                    Preview
+                                                                                                </button>
+                                                                                                <a href="{{ $fbUrl }}" download="{{ $fbName }}"
+                                                                                                   class="text-gray-600 hover:text-gray-900 font-semibold">
+                                                                                                    Unduh
+                                                                                                </a>
+                                                                                            @endif
+                                                                                        </div>
+                                                                                    @endforeach
                                                                                 </div>
-                                                                            @endforeach
+                                                                            @endif
                                                                         </div>
                                                                     @endif
                                                                 </div>
-                                                            @endif
+                                                            @endforeach
                                                         </div>
-                                                    @endforeach
-                                                </div>
-                                            @endif
-                                        @endif
-                                    </div>
-                                @endforeach
-                            @endif
+                                                    @endif
+                                                @endif
+                                            </div>
+                                        @endforeach
+                                    @endif
+                                </div>
+
+                            </div>
                         </div>
-                    </div>
-                @empty
-                    <div class="bg-white rounded-2xl border border-gray-200/80 p-10 text-center">
-                        <p class="text-sm font-semibold text-gray-700">Belum ada struktur pertemuan pada pelatihan ini.</p>
-                    </div>
-                @endforelse
+                    @empty
+                        <div class="bg-white rounded-2xl border border-gray-200/80 p-10 text-center">
+                            <p class="text-sm font-semibold text-gray-700">Belum ada struktur pertemuan pada pelatihan ini.</p>
+                        </div>
+                    @endforelse
+                @endif
             </div>
         </div>
     </div>
